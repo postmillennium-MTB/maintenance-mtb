@@ -29,6 +29,9 @@
     · lineItems() ............... THE yearly-cost calculation; totals, gauge and chart all read it
     · projection() .............. 5-year spend, cash timing vs annualized
     · setAside() ................ monthly saving that is never behind at a year-end, plus what is overdue
+    · renderCalendar() .......... the Calendar view of the 5-year outlook: which part is bought in which year
+    · seasonPlan() / renderSeason() ... Ride your season: spend and part wear, week by week
+    · receiptData() ............. the per-ride receipt in the share sheet (and the image made from it)
     · build() / update() ........ page construction and display
     · renderProjection() ........ the chart, callout and table; drawn at the width it is shown, so chart text stays readable
     · sticky total .............. syncSticky(): the slim total bar that appears once the dial scrolls away
@@ -290,10 +293,6 @@ details.ws[open] .panel-chev{transform:none}
 .icon-btn:hover{background:#E0F2FE}
 .icon-btn svg{display:block;width:18px;height:18px}
 .icon-btn::before{content:"";position:absolute;inset:-3px}   /* invisible hit area: 42px around the 36px visual, and it stops exactly where the neighbour's begins (6px gap) */   /* display:block removes the inline-SVG baseline gap so the icon centers in the button */
-.icon-btn .ic-done{display:none}
-.icon-btn.copied{border-color:#0E7490;background:#E0F2FE}
-.icon-btn.copied .ic-send{display:none}
-.icon-btn.copied .ic-done{display:block}   /* paper plane swaps to a check mark for 1.8s after the link is copied */
 .copy-tip{position:absolute;right:0;top:100%;margin-top:.35rem;z-index:5;white-space:nowrap;font-family:'JetBrains Mono',monospace;font-size:.7rem;font-weight:600;color:#0E7490;background:#fff;border:1px solid #0E7490;border-radius:.5rem;padding:.2rem .5rem}
 .copy-tip:empty{display:none}   /* role=status stays in the DOM so screen readers announce the text when it appears */
 
@@ -418,6 +417,73 @@ details.proj-table th[scope="row"]{text-align:left;color:#71717A}
 .go-hint{font-size:.5rem;color:#FDE047;margin-top:1.75rem;animation:goBlink 1s steps(1) infinite}
 @keyframes goBlink{50%{opacity:0}}
 
+/* ── Replacement calendar (third view of the 5-year outlook). Screen only: paper always prints the column chart. ── */
+.proj-cal{display:none;margin-bottom:.25rem}
+@media screen{.view-cal .proj-cal{display:block}.view-cal .proj-plot,.view-cal #proj-legend{display:none}}
+.proj-cal table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.72rem}
+.proj-cal th,.proj-cal td{border-bottom:1px solid #F4F4F5;height:1.75rem;padding:0;text-align:center;vertical-align:middle}
+.proj-cal .cal-part{width:29%}
+.proj-cal th[scope="row"]{text-align:left;font-weight:500;color:#3F3F46;white-space:nowrap;overflow:hidden}
+.cal-dot{display:inline-block;width:8px;height:8px;border-radius:999px;margin-right:.25rem;background:var(--cat)}
+.cal-yr{width:100%;min-height:36px;border:0;background:none;font:700 .68rem 'JetBrains Mono',monospace;color:#52525B;cursor:pointer}
+.proj-cal .sel{background:#E0F2FE}
+.cal-buy{display:inline-block;font:700 .64rem/1.6 'JetBrains Mono',monospace;color:#18181B;background:#fff;border:1.5px solid var(--cat);border-radius:.3rem;padding:0 .12rem}   /* a box = one purchase */
+.cal-flow{display:block;font:500 .64rem/1.7 'JetBrains Mono',monospace;color:#52525B;box-shadow:inset 0 -3px 0 var(--cat)}   /* a rule = spread through the year */
+.proj-cal tfoot td{vertical-align:bottom;padding-top:.4rem;border-bottom:0}
+.proj-cal tfoot th{vertical-align:bottom;border-bottom:0}
+.cal-tot b{display:block;font:700 .64rem 'JetBrains Mono',monospace;color:#18181B}
+.cal-tot i{display:block;width:62%;margin:.2rem auto 0;background:#0E7490;border-radius:3px 3px 0 0}
+.cal-read{font-size:.78rem;color:#3F3F46;line-height:1.5;margin-top:.5rem}
+.cal-key{font-size:.65rem;color:#71717A;margin-top:.2rem}
+@media (max-width:379px){.seg-btn{padding:0 .5rem;font-size:.74rem}.cal-tot b{font-size:.56rem}}   /* three view buttons, and five year totals side by side, on a 320px phone */
+
+/* ── Ride your season ── */
+.sn-top{display:flex;justify-content:space-between;align-items:flex-end;gap:.75rem;margin:.5rem 0 .25rem}
+.sn-lab{font-size:.72rem;color:#71717A}
+.sn-num{font-family:'JetBrains Mono',monospace;font-size:1.3rem;font-weight:700;color:#18181B;font-variant-numeric:tabular-nums}
+.sn-num small{font-size:.75rem;font-weight:500;color:#71717A}
+.sn-play{flex-shrink:0;min-height:44px;min-width:7rem;border:1px solid #0E7490;background:#fff;color:#0E7490;border-radius:.6rem;font:600 .8rem 'Space Grotesk',system-ui,sans-serif;cursor:pointer}
+.sn-play:hover{background:#E0F2FE}
+#season-svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y;cursor:ew-resize;-webkit-user-select:none;user-select:none}
+#season-svg .grid{stroke:#E4E4E7;stroke-width:1}
+#season-svg .base{stroke:#A1A1AA;stroke-width:1}
+#season-svg text{font-family:'JetBrains Mono',monospace;font-size:11px;fill:#71717A}
+.sn-key{font-size:.65rem;color:#71717A;line-height:1.5}
+.sn-meter{margin-top:.55rem}
+.sn-meter-lab{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;font-size:.78rem;color:#3F3F46}
+.sn-meter-val{font-family:'JetBrains Mono',monospace;font-size:.68rem;color:#71717A;text-align:right;white-space:nowrap}
+.sn-bar{height:7px;border-radius:999px;background:#F4F4F5;overflow:hidden;margin-top:.2rem}
+.sn-bar i{display:block;height:100%;border-radius:999px;background:#0E7490}
+.sn-meter.over .sn-bar{background:repeating-linear-gradient(135deg,#B42318 0 5px,#FECACA 5px 10px)}
+.sn-meter.over .sn-meter-val{color:#B42318;font-weight:700}
+.sn-apply{margin-top:.75rem;padding:.75rem;border:1px solid #E4E4E7;border-radius:.75rem;background:#FAFAFA;font-size:.75rem;color:#3F3F46;line-height:1.5}
+.sn-apply .ws-apply{margin-top:.5rem}
+.sn-apply:empty{display:none}
+#season-week{display:block;margin-left:31px;width:calc(100% - 30px)}   /* thumb lines up with the chart cursor: SN_L and SN_R less half a thumb */
+#season-speed .item{padding-bottom:.25rem}
+
+/* ── Share sheet + per-ride receipt ── */
+dialog:not([open]){display:none}
+.sheet{width:100%;max-width:30rem;max-height:92vh;max-height:92dvh;margin:auto auto 0;border:0;border-radius:1.1rem 1.1rem 0 0;background:#fff;color:#18181B;overflow:auto}
+@media (min-width:641px){.sheet{margin:auto;border-radius:1.1rem}}
+.sheet::backdrop{background:rgba(24,24,27,.55)}
+.sheet-inner{padding:1rem 1.25rem 1.25rem}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.sheet-head h2{font-size:1rem;font-weight:600}
+.sheet-close{width:44px;height:44px;margin-right:-.6rem;display:flex;align-items:center;justify-content:center;border:0;background:none;color:#52525B;cursor:pointer}
+.sheet-close svg{width:20px;height:20px}
+.rc-paper{max-width:18.5rem;margin:.5rem auto 0;padding:1rem 1.1rem 1.1rem;background:#FBFAF4;border:1px solid #E4E4E7;font:500 .72rem/1.6 'JetBrains Mono',monospace;color:#18181B}
+.rc-mid{text-align:center}
+.rc-row{display:flex;justify-content:space-between;gap:.75rem}
+.rc-paper hr{border:0;border-top:1px dashed #8A8A8A;margin:.45rem 0}
+.rc-total{font-size:1.1rem;font-weight:700}
+.rc-bars{height:26px;margin:.6rem 0 .3rem;background:repeating-linear-gradient(90deg,#18181B 0 2px,transparent 2px 4px,#18181B 4px 5px,transparent 5px 9px,#18181B 9px 12px,transparent 12px 14px)}
+.sheet-btns{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:1rem}
+.sheet-btn{min-height:44px;border:1px solid #0E7490;border-radius:.6rem;background:#fff;color:#0E7490;font:600 .85rem 'Space Grotesk',system-ui,sans-serif;cursor:pointer}
+.sheet-btn.primary{background:#0E7490;color:#fff}
+.sheet-btn:disabled{opacity:.5;cursor:default}
+.sheet-status{min-height:1.2rem;margin-top:.4rem;text-align:center;font:600 .72rem 'JetBrains Mono',monospace;color:#0E7490}
+
 /* ── Reduced motion ──
    Honors the OS "reduce motion" setting: no transitions, no drop-in / blink / fade animations.
    TRAP: .go-box is parked at translateY(-120vh) and only the goDrop animation brings it on screen. With
@@ -453,7 +519,7 @@ details.proj-table th[scope="row"]{text-align:left;color:#71717A}
 body{background:#fff;color:var(--p-ink);min-height:0}
 
 /* ── Chrome that is meaningless on paper ── */
-.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.tip,.chevron,.bat-egg,#go-overlay,.sticky,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
+.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.tip,.chevron,.bat-egg,#go-overlay,.sticky,.season-card,.proj-cal,.sheet,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
 .skip-btn.active{border:1px solid var(--p-ink2);background:#fff;color:var(--p-ink2);font-size:.75rem}
 .pmr-badge{width:44px;height:44px}
 /* Screen touch targets (40px chips, 40px-tall sliders) would bloat the page; paper doesn't need them. */
@@ -601,10 +667,10 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
             <text x="50" y="58" text-anchor="middle" font-family="'Space Grotesk',system-ui,sans-serif" font-weight="700" font-size="22" fill="#0E5A73">PMR</text>
           </svg>
         </a>
-      <!-- Icons: Lucide "swatch-book" (color scheme), "send" (paper plane = share), "check" (copied confirmation) and "printer" (ISC licence), inline so the file stays zero-dependency. -->
+      <!-- Icons: Lucide "swatch-book" (color scheme), "send" (paper plane = share) and "printer" (ISC licence), inline so the file stays zero-dependency. -->
       <div class="icon-row">
         <button type="button" class="icon-btn" id="btn-theme" aria-label="Switch color scheme" title="Switch color scheme"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-swatch-book" aria-hidden="true" focusable="false"><path d="M11 17a4 4 0 0 1-8 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2Z"/><path d="M16.7 13H19a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7"/><path d="M 7 17h.01"/><path d="m11 8 2.3-2.3a2.4 2.4 0 0 1 3.404.004L18.6 7.6a2.4 2.4 0 0 1 .026 3.434L9.9 19.8"/></svg></button>
-        <button type="button" class="icon-btn" id="btn-share" aria-label="Copy share link" title="Copy share link"><svg class="lucide lucide-send ic-send" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg><svg class="lucide lucide-check ic-done" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg></button>
+        <button type="button" class="icon-btn" id="btn-share" aria-haspopup="dialog" aria-label="Share this estimate" title="Share this estimate"><svg class="lucide lucide-send" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg></button>
         <button type="button" class="icon-btn" id="btn-print" aria-label="Print or save as PDF" title="Print or save as PDF"><svg class="lucide lucide-printer" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></button>
       </div>
       <span class="copy-tip" id="copy-tip" role="status" aria-live="polite"></span>
@@ -655,9 +721,11 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
       <div class="seg" role="group" aria-label="Spending view">
         <button type="button" class="seg-btn" data-view="1" aria-pressed="true">Cash timing</button>
         <button type="button" class="seg-btn" data-view="0" aria-pressed="false">Annualized</button>
+        <button type="button" class="seg-btn" data-view="2" aria-pressed="false">Calendar</button>
       </div>
       <label class="infl">Inflation <select id="inflation" data-key="inflation" aria-label="Annual price inflation"></select></label>
     </div>
+    <div class="proj-cal" id="proj-cal"></div>
     <div class="proj-body">
       <div class="proj-plot">
         <svg id="proj-svg" viewBox="0 0 340 196" role="img" aria-label="Projected maintenance spend by year"></svg>
@@ -703,6 +771,25 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
     </div>
   </details>
 
+  <!-- Ride your season: the chart, meters and speed slider are filled in by renderSeason() / build(). Screen only. -->
+  <div class="card season-card" id="season-card" data-panel="season">
+    <div class="section-head"><h2 class="section-title">Ride your season</h2><span class="section-total" id="season-total"></span></div>
+    <div class="panel-body">
+      <p class="section-sub">Drag through the season: spend climbs and parts wear, using your dials and your Ride Worksheet miles.</p>
+      <div class="sn-top">
+        <div><p class="sn-lab" id="season-lab"></p><p class="sn-num" id="season-num"></p></div>
+        <button type="button" class="sn-play" id="season-play">Play season</button>
+      </div>
+      <div><svg id="season-svg" role="img" aria-label="Spend over the season"></svg></div>
+      <input type="range" id="season-week" min="0" step="1" aria-label="Week of the season">
+      <p class="sn-key" id="season-key"></p>
+      <div id="season-meters"></div>
+      <div class="sn-apply" id="season-apply"></div>
+      <div id="season-speed"></div>
+      <p class="ws-note">Suspension service, unless you skip it, is budgeted once a year, before week 1. The service clocks use RockShox&#8217;s published intervals (50 h and 200 h); Fox and newer shocks differ, so check yours.</p>
+    </div>
+  </div>
+
   <!-- Sections (built by JS from `SECTIONS` + `ITEMS`) -->
   <div class="sections" id="sections"></div>
 
@@ -732,6 +819,24 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
     <p class="go-hint">&#9654; TAP TO CONTINUE</p>
   </div>
 </div>
+
+<!-- Share sheet: the per-ride receipt, a link copy and an image of the receipt. Filled by renderReceipt(). -->
+<dialog class="sheet" id="share-sheet" aria-labelledby="sheet-title">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="sheet-title">Share your per-ride tab</h2>
+      <!-- Icon: Lucide "x" (ISC licence), inline -->
+      <button type="button" class="sheet-close" id="sheet-close" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <p class="section-sub">The ride count comes from your Ride Worksheet.</p>
+    <div class="rc-paper" id="receipt"></div>
+    <div class="sheet-btns">
+      <button type="button" class="sheet-btn primary" id="sheet-copy" autofocus>Copy link</button>
+      <button type="button" class="sheet-btn" id="sheet-image" disabled>Share image</button>
+    </div>
+    <p class="sheet-status" id="sheet-status" role="status" aria-live="polite"></p>
+  </div>
+</dialog>
 
 <script>
 /* ================================ DATA ========================================
@@ -769,6 +874,21 @@ var DEFAULT_INFLATION=3;       // % per year selected on first load
 var MAX_AGE_MONTHS=36;         // top of the "months since last replaced" sliders (= the longest interval)
 var STICKY_AT_PX=40;           // the sticky total appears once less than this much of the dial is still on screen
 var SHARE_BASE_URL='https://www.postmillenniumrenaissance.com/maintenance/';   // share links always point at the PMR page, not the bare github.io frame
+var VIEW_ANNUAL=0, VIEW_CASH=1, VIEW_CALENDAR=2;   // 5-year outlook views; the number is what travels in share links
+
+/* ---------- Ride your season ---------- */
+var SEASON_START_WEEK=12;      // where the week slider sits on first load
+var SEASON_PLAY_MS=220;        // Play: milliseconds per week
+var FONT_WAIT_MS=1200;         // longest the receipt image waits for its web font before drawing with a system one
+var SPEED_INPUT={id:'rideSpeed',label:'Average riding speed',min:4,max:15,step:1,def:8,unit:' mph'};   // our assumption; turns worksheet miles into ride hours
+/* Hour-based service clocks. Source: SRAM / RockShox "Service Intervals" chart (GEN.0000000005593 Rev H): fork lower legs and
+   rear air can 50 h (Deluxe, 2017-2026 Super Deluxe; newer Super Deluxe and Vivid air cans go 100 h); damper and spring 200 h
+   on current forks and Deluxe / Super Deluxe shocks. Maker's maximums, not measurements. `skips` = skip groups that, all
+   skipped, mark the clock as skipped. `mark` = show its due weeks under the season chart. */
+var SERVICE_CLOCKS=[
+  {label:'Fork lowers + shock air can',hours:50,skips:['frontSusp','rearSusp'],mark:true},
+  {label:'Fork + shock dampers',hours:200,skips:['frontSusp','rearSusp']}
+];
 
 /* ==== THEMES REGISTRY — the color schemes the swatch button cycles through, in order. ====
    TO ADD A SCHEME: add ONE entry here AND one matching CSS block (see COLOR SCHEMES in the <style>: custom
@@ -828,35 +948,40 @@ var SECTIONS=[
        cost{id,label,min,max,step,def,badge}   qty{id,label,min,max,step,def,unit,badge}   skip   as above
    kind 'toggle' an on/off yearly reserve:  stateKey · annual ($/yr) · badge · desc (HTML) · egg (text shown while ON)
 
+   Also on any item:  short   name used in the calendar and the receipt
+       season  how Ride your season times the money: 'start' = paid before week 1, 'wear' = bought each time it wears
+               out, none = set aside evenly
+       meter   label of a wear meter in Ride your season     refill  $ per refill, where the dial is in dollars (sealant)
+
    SHARE LINKS: the first 25 state values travel in a FROZEN positional order (LEGACY_STATE_KEYS below) so every
    link already shared keeps working. Anything else (inflation, view, months-since-replaced, new items) rides
    in a named key:value part, so adding items never breaks old links. ================================== */
 var ITEMS=[
-  {sec:'susp',kind:'svc',id:'frontSusp',label:'Front suspension service',min:110,max:165,step:5,def:135,badge:'Annual',assumed:true,months:12,skip:'frontSusp'},
-  {sec:'susp',kind:'svc',id:'rearSusp',label:'Rear suspension service',min:130,max:200,step:5,def:150,badge:'Annual',assumed:true,months:12,skip:'rearSusp'},
-  {sec:'susp',kind:'svc',id:'dropper',label:'Dropper service',min:50,max:100,step:5,def:75,badge:'Annual',assumed:true,months:12,skip:'dropper'},
-  {sec:'susp',kind:'svc',id:'pivotBearings',label:'Suspension pivot bearings',min:50,max:260,step:5,def:150,intKey:'pivotInt',defMonths:24,skip:'pivotBearings'},
+  {sec:'susp',kind:'svc',id:'frontSusp',short:'Fork',season:'start',label:'Front suspension service',min:110,max:165,step:5,def:135,badge:'Annual',assumed:true,months:12,skip:'frontSusp'},
+  {sec:'susp',kind:'svc',id:'rearSusp',short:'Rear shock',season:'start',label:'Rear suspension service',min:130,max:200,step:5,def:150,badge:'Annual',assumed:true,months:12,skip:'rearSusp'},
+  {sec:'susp',kind:'svc',id:'dropper',short:'Dropper',season:'start',label:'Dropper service',min:50,max:100,step:5,def:75,badge:'Annual',assumed:true,months:12,skip:'dropper'},
+  {sec:'susp',kind:'svc',id:'pivotBearings',short:'Pivots',season:'wear',label:'Suspension pivot bearings',min:50,max:260,step:5,def:150,intKey:'pivotInt',defMonths:24,skip:'pivotBearings'},
 
-  {sec:'dt',kind:'svc',id:'chain',label:'Chain',min:50,max:100,step:5,def:75,intKey:'chainInt',defMonths:24,intervals:[4,6,12,24,36],skip:'chain'},   // 4 / 6 mo = 3 / 2 chains a year, for heavy riders
-  {sec:'dt',kind:'svc',id:'cassette',label:'Cassette',min:75,max:500,step:5,def:175,intKey:'cassetteInt',defMonths:24,skip:'cassette'},
-  {sec:'dt',kind:'svc',id:'chainring',label:'Chainring',min:20,max:100,step:5,def:45,intKey:'chainringInt',defMonths:36,skip:'chainring'},
-  {sec:'dt',kind:'toggle',id:'battery',stateKey:'batteryOn',label:'Battery wear & tear',badge:'E-bike',annual:25,
+  {sec:'dt',kind:'svc',id:'chain',short:'Chain',season:'wear',meter:'Chain',label:'Chain',min:50,max:100,step:5,def:75,intKey:'chainInt',defMonths:24,intervals:[4,6,12,24,36],skip:'chain'},   // 4 / 6 mo = 3 / 2 chains a year, for heavy riders
+  {sec:'dt',kind:'svc',id:'cassette',short:'Cassette',season:'wear',label:'Cassette',min:75,max:500,step:5,def:175,intKey:'cassetteInt',defMonths:24,skip:'cassette'},
+  {sec:'dt',kind:'svc',id:'chainring',short:'Chainring',season:'wear',label:'Chainring',min:20,max:100,step:5,def:45,intKey:'chainringInt',defMonths:36,skip:'chainring'},
+  {sec:'dt',kind:'toggle',id:'battery',short:'Battery reserve',stateKey:'batteryOn',label:'Battery wear & tear',badge:'E-bike',annual:25,
     desc:'Turn on if you ride an e-MTB or have batteries on your rig. Adds a <span class="toggle-amt">$25/yr</span> reserve toward eventual battery replacement &#8212; capacity fades with charge cycles.',
     egg:"Remember, it's a battery-powered derailleur, not an electric drivetrain."},
 
-  {sec:'on',kind:'svc',id:'chainLube',label:'Chain lube or wax',min:30,max:100,step:5,def:50,badge:'Annual',months:12,smooth:true,skip:'chainLube'},
-  {sec:'on',kind:'svc',id:'sealant',label:'Tubeless sealant',min:25,max:100,step:5,def:50,badge:'Annual',assumed:true,months:12,smooth:true,skip:'sealant'},
-  {sec:'on',kind:'unit',id:'tires',label:'Tires',skip:'tires',
+  {sec:'on',kind:'svc',id:'chainLube',short:'Lube or wax',label:'Chain lube or wax',min:30,max:100,step:5,def:50,badge:'Annual',months:12,smooth:true,skip:'chainLube'},
+  {sec:'on',kind:'svc',id:'sealant',short:'Sealant',season:'wear',meter:'Sealant',refill:SEALANT_REFILL_COST,label:'Tubeless sealant',min:25,max:100,step:5,def:50,badge:'Annual',assumed:true,months:12,smooth:true,skip:'sealant'},
+  {sec:'on',kind:'unit',id:'tires',short:'Tires',season:'wear',meter:'Next tire',label:'Tires',skip:'tires',
     cost:{id:'tireCost',label:'Tire — price each',min:50,max:110,step:5,def:75,badge:'Per tire'},
     qty:{id:'tireQty',label:'Tires per year',min:1,max:7,step:1,def:2,unit:' tires',badge:'Qty'}},
-  {sec:'on',kind:'unit',id:'pads',label:'Brake pads',skip:'pads',skipEgg:true,
+  {sec:'on',kind:'unit',id:'pads',short:'Brake pads',season:'wear',meter:'Brake pads',label:'Brake pads',skip:'pads',skipEgg:true,
     cost:{id:'padCost',label:'Brake pads — price per set',min:15,max:50,step:5,def:25,badge:'Per set'},
     qty:{id:'padQty',label:'Pad sets per year',min:1,max:12,step:1,def:2,unit:' sets',badge:'Qty'}},
-  {sec:'on',kind:'unit',id:'rotors',label:'Brake rotors',skip:'rotors',
+  {sec:'on',kind:'unit',id:'rotors',short:'Rotors',season:'wear',meter:'Next rotor',label:'Brake rotors',skip:'rotors',
     cost:{id:'rotorCost',label:'Brake rotor — price each',min:20,max:100,step:5,def:50,badge:'Per rotor'},
     qty:{id:'rotorQty',label:'Rotors per year',min:0,max:4,step:1,def:1,unit:' rotors',badge:'Qty'}},
 
-  {sec:'anc',kind:'svc',id:'ancillary',label:'Incidentals budget',min:10,max:500,step:5,def:50,badge:'Annual',assumed:true,months:12,smooth:true,skip:'ancillary'}
+  {sec:'anc',kind:'svc',id:'ancillary',short:'Incidentals',label:'Incidentals budget',min:10,max:500,step:5,def:50,badge:'Annual',assumed:true,months:12,smooth:true,skip:'ancillary'}
 ];
 
 /* FROZEN: the positional share-link order. Never reorder or delete; new settings go in the named part instead. */
@@ -885,11 +1010,11 @@ var WS_INPUTS=[
   {id:'parkDays',group:'park',label:'Bike park days this season',min:0,max:50,step:1,def:5,unit:' days',sub:'counts ~'+PARK_DAY_TRAIL_RIDES+'x trail wear'}   // 0 allowed: a rider who never visits a bike park
 ];
 var WS_RESULTS=[
-  {id:'tires',cap:'Tires',key:'tireQty',skip:'tires'},
-  {id:'pads',cap:'Pad sets',key:'padQty'},
-  {id:'rotors',cap:'Rotors',key:'rotorQty',skip:'rotors'},
-  {id:'chains',cap:'Chains',decimals:1,intKey:'chainInt',skip:'chain'},   // shown per year to one decimal: 0.9 = "about every 13 months", which Apply snaps to 12
-  {id:'sealant',cap:'Sealant',key:'sealant',perUnit:SEALANT_REFILL_COST,skip:'sealant'}
+  {id:'tires',cap:'Tires',key:'tireQty',skip:'tires',say:'{v} tires'},
+  {id:'pads',cap:'Pad sets',key:'padQty',say:'{v} pad sets'},
+  {id:'rotors',cap:'Rotors',key:'rotorQty',skip:'rotors',say:'{v} rotors'},
+  {id:'chains',cap:'Chains',decimals:1,intKey:'chainInt',skip:'chain',say:'a chain every {v} months'},   // shown per year to one decimal: 0.9 = "about every 13 months", which Apply snaps to 12
+  {id:'sealant',cap:'Sealant',key:'sealant',perUnit:SEALANT_REFILL_COST,skip:'sealant',say:'${v} of sealant'}
 ];
 
 /* Easter egg icon: Lucide "rocking-chair" (ISC licence), inline so the file stays zero-dependency. */
@@ -899,7 +1024,7 @@ var ROCKER_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" v
 
 
 // ── Derived tables (built once from the registries above) ───────────────────
-var D={batteryOn:false,inflation:DEFAULT_INFLATION,cashView:1};   // defaults, one per state key
+var D={batteryOn:false,inflation:DEFAULT_INFLATION,cashView:VIEW_CASH};   // defaults, one per state key
 var LIMITS={};                    // [min,max,step] per slider key. The single source for slider ranges AND the clamp on shared / applied values
 var SKIPMAP={};                   // skip group -> the slider ids that dim together
 var INTERVAL_KEYS=[];             // state keys of the interval badges
@@ -923,8 +1048,9 @@ var SECTION_IDS=SECTIONS.map(function(s){ return s.id; });
     if(it.skip && !it.skipEgg && group.length) SKIPMAP[it.skip]=group;
   });
   WS_INPUTS.forEach(function(w){ addLimit(w.id,w); });
+  addLimit(SPEED_INPUT.id,SPEED_INPUT);
   LIMITS.inflation=[0,7,1];
-  LIMITS.cashView=[0,1,1];
+  LIMITS.cashView=[VIEW_ANNUAL,VIEW_CALENDAR,1];
 })();
 var SKIP_KEYS=Object.keys(SKIPMAP);   // skip bits in the share link follow this order (matches the original link format)
 var S=Object.assign({},D);            // live state
@@ -941,6 +1067,7 @@ function nearestInterval(months,list){
 }
 function monthsOf(it){ return it.intKey?S[it.intKey]:it.months; }
 function isSkipped(it){ return !!(it.skip && SKIP[it.skip]); }
+function shortName(it){ return it.short||it.label; }
 function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function money(n){ return '$'+Math.round(n).toLocaleString('en-US'); }
 function moneyShort(n){ return n>=1000?'$'+(Math.round(n/100)/10)+'K':'$'+Math.round(n); }
@@ -1069,25 +1196,29 @@ function projection(){
   var HORIZON_MONTHS=PROJECTION_YEARS*12;
   var infl=S.inflation/100, lines=lineItems();
   function blank(){ var r={total:0}; SECTION_IDS.forEach(function(id){ r[id]=0; }); return r; }
-  var ann=[], cash=[];
+  var ann=[], cash=[], byLine=[];
   for(var y=0;y<PROJECTION_YEARS;y++){ ann.push(blank()); cash.push(blank()); }
   function factor(year){ return Math.pow(1+infl,year-1); }
   lines.forEach(function(l){
     if(l.annual<=0) return;
+    var own={line:l,cash:[],buys:[]};   // this line's cash and purchase count per year, for the calendar
+    for(var i=0;i<PROJECTION_YEARS;i++){ own.cash.push(0); own.buys.push(0); }
+    byLine.push(own);
     for(var y=1;y<=PROJECTION_YEARS;y++){
       ann[y-1][l.sec]+=l.annual*factor(y);
-      if(l.smooth) cash[y-1][l.sec]+=l.annual*factor(y);
+      if(l.smooth){ cash[y-1][l.sec]+=l.annual*factor(y); own.cash[y-1]+=l.annual*factor(y); }
     }
     if(!l.smooth && l.months>0){
       var first=l.age>=l.months?1:l.months-l.age;
       for(var m=first;m<=HORIZON_MONTHS;m+=l.months){
         var year=Math.ceil(m/12);
         cash[year-1][l.sec]+=l.cost*factor(year);
+        own.cash[year-1]+=l.cost*factor(year); own.buys[year-1]++;
       }
     }
   });
   [ann,cash].forEach(function(rows){ rows.forEach(function(r){ SECTION_IDS.forEach(function(id){ r.total+=r[id]; }); }); });
-  return {ann:ann,cash:cash};
+  return {ann:ann,cash:cash,lines:byLine};
 }
 
 
@@ -1119,6 +1250,7 @@ function withUnit(v,unit){
 function spoken(unit,v){
   if(unit==='$') return '$'+v;
   if(unit===' mo') return v+(v===1?' month':' months');
+  if(unit===' mph') return v+' miles per hour';
   return null;
 }
 /* Shows a slider's value beside its label and keeps the spoken version in step. */
@@ -1222,6 +1354,10 @@ function build(){
     return sliderHTML({id:'age_'+it.id,label:it.label,unit:' mo',aria:it.label+', months since last replaced'});
   }).join('');
 
+  // Ride your season: the speed slider and the week slider's range
+  el('season-speed').innerHTML=sliderHTML({id:SPEED_INPUT.id,label:SPEED_INPUT.label,unit:SPEED_INPUT.unit,sub:'sets ride hours'});
+  el('season-week').max=WEEKS_PER_SEASON;
+
   // Inflation dropdown
   el('inflation').innerHTML=INFLATION_CHOICES.map(function(p){ return '<option value="'+p+'">'+p+'% / yr</option>'; }).join('');
 }
@@ -1268,6 +1404,7 @@ function update(){
   WS_RESULTS.forEach(function(r){ setText('ws-'+r.id,r.decimals?sg[r.id].toFixed(r.decimals):sg[r.id]); });
 
   renderProjection();
+  renderSeason();
 }
 
 
@@ -1308,6 +1445,7 @@ function chartDefs(){   // print-only texture overlays (opacity 0 on screen; see
 function renderProjection(){
   var proj=projection(), rows=S.cashView?proj.cash:proj.ann;
   var other=S.cashView?proj.ann:proj.cash;
+  el('proj-card').classList.toggle('view-cal',S.cashView===VIEW_CALENDAR);   // before measuring: the chart is hidden in this view
   var maxTotal=Math.max.apply(null,rows.map(function(r){ return r.total; }));
   var step=maxTotal>0?niceStep(maxTotal):100, top=Math.max(step,Math.ceil(maxTotal/step)*step);
   chartW=chartWidth();
@@ -1315,6 +1453,8 @@ function renderProjection(){
   var ph=PLOT_B-PLOT_T, slot=slotWidth(), PLOT_R=chartW-PLOT_GAP_R;
   var barLabel=slot<LABEL_MIN_SLOT?moneyShort:money;
   function yOf(v){ return PLOT_B-v/top*ph; }
+
+  renderCalendar(proj);
 
   var svg=chartDefs();
   // Gridlines + y labels (hairlines, solid, recessive)
@@ -1400,6 +1540,211 @@ function showTip(i){
 }
 function hideTip(){ el('proj-tip').hidden=true; }
 function slotOf(e){ var s=e.target.closest&&e.target.closest('.slot'); return s?Number(s.dataset.i):-1; }
+
+
+// ── Replacement calendar ───────────────────────────────────────────────────
+/* A table of the cash view: one row per part that is bought outright, one row per category for costs spread through
+   the year. Figures come from projection().lines, so every column adds up to the same total as the column chart. */
+var calYear=null;   // year column picked by the visitor (0-based); null = show the peak year
+function sum(list){ return list.reduce(function(a,v){ return a+v; },0); }
+/* Whole numbers that add up to `total` (largest remainder), so printed columns and receipts always foot. */
+function roundToTotal(values,total){
+  var out=values.map(Math.floor), left=total-sum(out);
+  values.map(function(v,i){ return [v-out[i],i]; }).sort(function(a,b){ return b[0]-a[0]; }).slice(0,Math.max(0,left)).forEach(function(x){ out[x[1]]++; });
+  return out;
+}
+function joinWords(list){ return list.length<2?list.join(''):list.slice(0,-1).join(', ')+' and '+list[list.length-1]; }
+
+function renderCalendar(proj){
+  var rows=[], years=[];
+  for(var y=0;y<PROJECTION_YEARS;y++) years.push(y);
+  proj.lines.forEach(function(o){
+    if(!o.line.smooth) rows.push({name:shortName(o.line.it),sec:o.line.sec,cash:o.cash,buys:o.buys,spread:false});
+  });
+  SECTIONS.forEach(function(s){
+    var group=proj.lines.filter(function(o){ return o.line.smooth && o.line.sec===s.id; });
+    if(!group.length) return;
+    rows.push({name:group.length===1?shortName(group[0].line.it):s.legend,sec:s.id,spread:true,
+      cash:years.map(function(i){ return sum(group.map(function(o){ return o.cash[i]; })); })});
+  });
+  var totals=years.map(function(i){ return Math.round(proj.cash[i].total); });
+  var shown=years.map(function(i){ return roundToTotal(rows.map(function(r){ return r.cash[i]; }),totals[i]); });   // [year][row]
+  var peak=0; totals.forEach(function(t,i){ if(t>totals[peak]) peak=i; });
+  var sel=calYear===null?peak:calYear, max=totals[peak]||1;
+  var color={}; SECTIONS.forEach(function(s){ color[s.id]=s.color; });
+  function cls(i){ return i===sel?' class="sel"':''; }
+
+  var head='<thead><tr><th scope="col" class="cal-part"><span class="sr-only">Part</span></th>'+years.map(function(i){
+    return '<th scope="col"'+cls(i)+'><button type="button" class="cal-yr" data-cy="'+i+'" aria-pressed="'+(i===sel)+'"'+(i===sel?' aria-describedby="cal-read"':'')+' aria-label="Year '+(i+1)+', show what is due">Yr '+(i+1)+'</button></th>';
+  }).join('')+'</tr></thead>';
+  var body='<tbody>'+rows.map(function(r,ri){
+    var style=' style="--cat:'+color[r.sec]+'"';
+    return '<tr><th scope="row"><span class="cal-dot"'+style+'></span>'+esc(r.name)+'</th>'+years.map(function(i){
+      var v=shown[i][ri], inner='';
+      if(v>0) inner=r.spread?'<span class="cal-flow"'+style+'>'+money(v)+'</span>'
+                            :'<span class="cal-buy"'+style+(r.buys[i]>1?' title="'+r.buys[i]+' purchases"':'')+'>'+money(v)+'</span>';
+      return '<td'+cls(i)+'>'+inner+'</td>';
+    }).join('')+'</tr>';
+  }).join('')+'</tbody>';
+  var foot='<tfoot><tr><th scope="row">Year total</th>'+years.map(function(i){
+    return '<td class="cal-tot'+(i===sel?' sel':'')+'"><b>'+money(totals[i])+'</b><i style="height:'+Math.round(totals[i]/max*44)+'px"></i></td>';
+  }).join('')+'</tr></tfoot>';
+
+  var due=rows.map(function(r,ri){ return !r.spread && shown[sel][ri]>0 ? r.name.toLowerCase()+(r.buys[sel]>1?' (\u00d7'+r.buys[sel]+')':'') : null; }).filter(Boolean);
+  var spread=sum(rows.map(function(r,ri){ return r.spread?shown[sel][ri]:0; }));
+  var read='<strong>Year '+(sel+1)+', '+money(totals[sel])+':</strong> '+
+    (due.length?joinWords(due)+(due.length===1?' comes due':' come due'):'no single purchases')+
+    (spread>0?', plus '+money(spread)+' spread through the year.':'.');
+
+  el('proj-cal').innerHTML='<table><caption class="sr-only">Replacement calendar: what is paid for in each year</caption>'+head+body+foot+'</table>'+
+    '<p class="cal-read" id="cal-read">'+read+'</p><p class="cal-key">Boxes are single purchases. Underlined figures are spread through the year.</p>';
+}
+
+
+// ── Ride your season ───────────────────────────────────────────────────────
+/* One season = one year of the dials, laid over WEEKS_PER_SEASON weeks, so week 30 always equals the headline.
+   Wear meters follow the dial quantities and intervals; service clocks follow ride hours (worksheet miles / speed). */
+var SN_H=150, SN_L=40, SN_R=8, SN_T=10, SN_B=122;
+var seasonW=320, seasonWeek=SEASON_START_WEEK, seasonTimer=null;
+function perSeason(it){   // how many times this part is replaced (or refilled) in a season, at the current dials
+  if(it.kind==='unit') return S[it.qty.id];
+  if(it.refill) return S[it.id]/it.refill;
+  return 12/monthsOf(it);
+}
+function seasonPlan(){
+  var events=[], spread=0, total=0;
+  lineItems().forEach(function(l){
+    if(l.annual<=0) return;
+    total+=l.annual;
+    if(l.it.season==='start'){ events.push({w:0,v:l.annual}); return; }
+    if(l.it.season==='wear'){
+      var per=perSeason(l.it), n=Math.floor(per+1e-9);
+      if(n>=1){
+        var each=l.annual/per;
+        for(var k=1;k<=n;k++) events.push({w:k*WEEKS_PER_SEASON/per,v:each});
+        spread+=l.annual-n*each;   // a part-used refill or tire is set aside, so the season still totals the year
+        return;
+      }
+    }
+    spread+=l.annual;
+  });
+  events.sort(function(a,b){ return a.w-b.w; });
+  return {events:events,weekly:spread/WEEKS_PER_SEASON,total:total};
+}
+function spentBy(plan,w,before){   // before = just ahead of any purchase made in week w
+  return plan.weekly*w+sum(plan.events.map(function(e){ return (before?e.w<w-1e-9:e.w<=w+1e-9)?e.v:0; }));
+}
+function rideHours(){ return suggestions().mi/S[SPEED_INPUT.id]; }
+function seasonWidth(){
+  var w=el('season-svg').parentNode.clientWidth;
+  return w>0?Math.max(CHART_MIN_W,w):seasonW;   // 0 while the panel is collapsed: keep the last width
+}
+
+function meterHTML(label,left,text,over){
+  return '<div class="sn-meter'+(over?' over':'')+'"><div class="sn-meter-lab"><span>'+esc(label)+'</span><span class="sn-meter-val">'+(over?'&#9888; ':'')+esc(text)+'</span></div>'+
+    '<div class="sn-bar" aria-hidden="true"><i style="width:'+(over?0:Math.round(left*100))+'%"></i></div></div>';
+}
+
+function renderSeason(){
+  var plan=seasonPlan(), hours=rideHours(), miles=suggestions().mi, w=seasonWeek;
+  seasonW=seasonWidth();
+  var step=plan.total>0?niceStep(plan.total):100, top=Math.max(step,Math.ceil(plan.total/step)*step);
+  function X(k){ return (SN_L+k/WEEKS_PER_SEASON*(seasonW-SN_L-SN_R)).toFixed(1); }
+  function Y(v){ return (SN_B-v/top*(SN_B-SN_T)).toFixed(1); }
+
+  var svg='';
+  for(var v=0;v<=top+step/1000;v+=step){
+    svg+='<line class="'+(v===0?'base':'grid')+'" x1="'+SN_L+'" x2="'+(seasonW-SN_R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/>'+
+         '<text x="'+(SN_L-5)+'" y="'+(+Y(v)+4)+'" text-anchor="end">'+moneyShort(v)+'</text>';
+  }
+  var stops=plan.events.map(function(e){ return e.w; }).concat(WEEKS_PER_SEASON).filter(function(k,i,a){ return k>0 && a.indexOf(k)===i; }).sort(function(a,b){ return a-b; });
+  var d='M'+X(0)+' '+Y(0)+'L'+X(0)+' '+Y(spentBy(plan,0));
+  stops.forEach(function(k){ d+='L'+X(k)+' '+Y(spentBy(plan,k,true))+'L'+X(k)+' '+Y(spentBy(plan,k)); });
+  svg+='<path d="'+d+'L'+X(WEEKS_PER_SEASON)+' '+Y(0)+'Z" fill="#E0F2FE"/><path d="'+d+'" fill="none" stroke="#0E7490" stroke-width="2" stroke-linejoin="round"/>';
+
+  var marked=SERVICE_CLOCKS.filter(function(c){ return c.mark && !c.skips.every(function(k){ return SKIP[k]; }); })[0], marks=0;
+  if(marked && hours>0){
+    for(var n=1;n<=WEEKS_PER_SEASON;n++){
+      var at=n*marked.hours/hours*WEEKS_PER_SEASON; if(at>WEEKS_PER_SEASON+1e-9) break;
+      svg+='<path d="M'+X(at)+' '+(SN_B+2)+'l-4 7h8z" fill="#B42318"/>'; marks++;
+    }
+  }
+  [0,1,2,3].forEach(function(i){
+    var k=Math.round(i*WEEKS_PER_SEASON/3);
+    svg+='<text x="'+X(k)+'" y="'+(SN_B+23)+'" text-anchor="'+(i===0?'start':i===3?'end':'middle')+'">wk '+k+'</text>';
+  });
+  var spent=spentBy(plan,w);
+  svg+='<line x1="'+X(w)+'" x2="'+X(w)+'" y1="'+SN_T+'" y2="'+SN_B+'" stroke="#0E7490" stroke-dasharray="3 3"/>'+
+       '<circle cx="'+X(w)+'" cy="'+Y(spent)+'" r="6" fill="#0E7490" stroke="#fff" stroke-width="2"/>';
+  var plot=el('season-svg');
+  plot.setAttribute('viewBox','0 0 '+seasonW+' '+SN_H);
+  plot.innerHTML=svg;
+  plot.setAttribute('aria-label','Spend over the season: '+money(spent)+' of '+money(plan.total)+' by week '+w+'.');
+
+  setText('season-total',money(plan.total)+'/yr');
+  setText('season-lab','Spent or set aside by week '+w);
+  setHTML('season-num',money(spent)+' <small>of '+money(plan.total)+'</small>');
+  var slider=el('season-week'); slider.value=w;
+  slider.setAttribute('aria-valuetext','week '+w+' of '+WEEKS_PER_SEASON+', '+money(spent));
+  setHTML('season-key',(marks?'&#9650; '+esc(marked.label.toLowerCase())+' due, by the maker&#8217;s hours. ':'')+
+    miles.toLocaleString('en-US')+' mi-equiv at '+S[SPEED_INPUT.id]+' mph is about '+Math.round(hours)+' ride hours a season.');
+  showValue(SPEED_INPUT.id,SPEED_INPUT.unit,S[SPEED_INPUT.id]);
+
+  var done=Math.round(hours*w/WEEKS_PER_SEASON);
+  var meters=SERVICE_CLOCKS.map(function(c){
+    if(c.skips.every(function(k){ return SKIP[k]; })) return meterHTML(c.label,0,'skipped');
+    return done<=c.hours ? meterHTML(c.label,1-done/c.hours,(c.hours-done)+' h left')
+                         : meterHTML(c.label,0,'overdue by '+(done-c.hours)+' h',true);
+  });
+  ITEMS.forEach(function(it){
+    if(!it.meter) return;
+    if(isSkipped(it)){ meters.push(meterHTML(it.meter,0,'skipped')); return; }
+    var per=perSeason(it);
+    if(per<=0){ meters.push(meterHTML(it.meter,1,'none planned')); return; }
+    var used=w*per/WEEKS_PER_SEASON, swaps=Math.floor(used+1e-9), left=Math.min(1,Math.max(0,1-(used-swaps)));
+    meters.push(meterHTML(it.meter,left,Math.round(left*100)+'% left'+(swaps?' \u00b7 replaced '+swaps+'\u00d7':'')));
+  });
+  setHTML('season-meters',meters.join(''));
+
+  // Offer the worksheet's quantities when the dials say something else
+  var sg=lastSuggestions||suggestions(), differs=[];
+  WS_RESULTS.forEach(function(r){
+    if(r.skip && SKIP[r.skip]) return;
+    var key=r.intKey||r.key;
+    var want=r.intKey?nearestInterval(12/sg[r.id],INTERVALS_OF[r.intKey]):clampKey(r.key,sg[r.id]*(r.perUnit||1));
+    if(want!==S[key]) differs.push(r.say.replace('{v}',want).replace(/^1 (.*)s$/,'1 $1'));
+  });
+  var box=el('season-apply');
+  if(!differs.length) box.textContent='';
+  else box.innerHTML='Your riding suggests '+esc(joinWords(differs))+'. The dials say otherwise.'+
+    '<button type="button" class="ws-apply" id="btn-apply-season">Set the dials from my riding</button>';
+}
+function stopSeason(){ clearInterval(seasonTimer); seasonTimer=null; setText('season-play','Play season'); }
+function playSeason(){
+  if(seasonTimer){ stopSeason(); return; }
+  if(seasonWeek>=WEEKS_PER_SEASON) seasonWeek=0;
+  setText('season-play','Pause');
+  seasonTimer=setInterval(function(){
+    seasonWeek++; renderSeason();
+    if(seasonWeek>=WEEKS_PER_SEASON) stopSeason();
+  },SEASON_PLAY_MS);
+}
+(function wireSeason(){
+  var plot=el('season-svg');
+  function scrub(e){
+    var box=plot.getBoundingClientRect(); if(!box.width) return;
+    var x=(e.clientX-box.left)/box.width*seasonW;
+    stopSeason();
+    seasonWeek=Math.round(Math.max(0,Math.min(1,(x-SN_L)/(seasonW-SN_L-SN_R)))*WEEKS_PER_SEASON);
+    renderSeason();
+  }
+  plot.addEventListener('click',scrub);   // a tap, not the start of a page scroll
+  plot.addEventListener('pointermove',function(e){ if(e.buttons) scrub(e); });
+  el('season-week').addEventListener('input',function(){ stopSeason(); seasonWeek=Number(this.value); renderSeason(); });
+  function redraw(){ if(seasonWidth()!==seasonW) renderSeason(); }
+  if(window.ResizeObserver) new ResizeObserver(redraw).observe(plot.parentNode);
+  else window.addEventListener('resize',redraw);
+})();
 
 
 // ── Collapsible panels ─────────────────────────────────────────────────────
@@ -1515,15 +1860,17 @@ document.addEventListener('keydown', function(e){
   else if(e.key==='Tab'){ e.preventDefault(); }
 });
 
-function applyWorksheet(){
+function applyWorksheet(stay){
   // All five worksheet results land on a dial. Each is clamped to its slider's range (see LIMITS).
   var sg=lastSuggestions||suggestions();
   WS_RESULTS.forEach(function(r){
+    if(stay && r.skip && SKIP[r.skip]) return;   // from Ride your season: what you skipped stays skipped
     if(r.intKey) S[r.intKey]=nearestInterval(12/sg[r.id],INTERVALS_OF[r.intKey]);   // chains/yr -> replacement interval in months
     else S[r.key]=clampKey(r.key,sg[r.id]*(r.perUnit||1));                   // refills -> dollars, etc.
     if(r.skip && SKIP[r.skip]) SKIP[r.skip]=false;                           // a skipped item would zero the freshly applied number
   });
   syncControls(); update();
+  if(stay) return;   // applied from Ride your season: keep the panel in view
   var ws=document.querySelector('details.ws'); if(ws) ws.open=false;
   var reduceMotion=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.scrollTo({top:0,behavior:reduceMotion?'auto':'smooth'});
@@ -1573,9 +1920,15 @@ document.addEventListener('click', function(e){
 
   // 5-year view toggle
   var seg=c('.seg-btn');
-  if(seg){ S.cashView=Number(seg.dataset.view); syncControls(); update(); return; }
+  if(seg){ hideTip(); S.cashView=Number(seg.dataset.view); syncControls(); update(); return; }
 
   if(c('#btn-apply')){ applyWorksheet(); return; }
+  if(c('#btn-apply-season')){ applyWorksheet(true); el('season-week').focus({preventScroll:true}); return; }
+  if(c('#season-play')){ playSeason(); return; }
+
+  // Calendar: pick a year
+  var cy=c('[data-cy]');
+  if(cy){ calYear=Number(cy.dataset.cy); renderCalendar(projection()); el('proj-cal').querySelector('[data-cy="'+calYear+'"]').focus({preventScroll:true}); return; }
 
   // Reset the worksheet only: its sliders go back to defaults; the cost dials are left alone
   if(c('#btn-ws-reset')){
@@ -1587,6 +1940,7 @@ document.addEventListener('click', function(e){
   if(c('#btn-reset')){
     Object.assign(S,D);
     Object.keys(SKIP).forEach(function(k){ SKIP[k]=false; });
+    stopSeason(); seasonWeek=SEASON_START_WEEK; calYear=null;
     syncControls(); update();
   }
 });
@@ -1689,19 +2043,97 @@ function buildShareURL(){
   return SHARE_BASE_URL+'#s='+vals+'.'+bat+'.'+skipBits+(named?'.'+named:'');
 }
 
-document.addEventListener('click', function(e){
-  var btn=e.target.closest && e.target.closest('#btn-share');   // closest(): a click on the icon's <svg>/<path> must count too
-  if(!btn) return;
+/* The share button opens a sheet: a per-ride receipt, "Copy link" (focused first) and an image of the receipt. */
+var shareImage=null;   // the receipt as a PNG File, drawn when the sheet opens so the share call can follow a tap directly
+function ridesPerYear(){ return (S.xcRpw+S.endRpw)*WEEKS_PER_SEASON+S.parkDays; }
+function receiptData(){
+  var lines=lineItems().filter(function(l){ return l.annual>0; });
+  var year=sum(lines.map(function(l){ return l.annual; })), rides=ridesPerYear();
+  var cents=Math.round(year/rides*100);
+  var parts=roundToTotal(lines.map(function(l){ return l.annual/year*cents; }),cents);
+  return {
+    head:["YOUR BIKE\u2019S TAB",'ONE (1) RIDE',SKIP.frontSusp&&SKIP.rearSusp?'SUSPENSION SERVICE SKIPPED':SKIP.frontSusp||SKIP.rearSusp?'HALF THE SUSPENSION SERVICED':'SUSPENSION ONCE A YEAR'],
+    rows:lines.map(function(l,i){ return [shortName(l.it),(parts[i]/100).toFixed(2)]; }).sort(function(a,b){ return b[1]-a[1]; }),
+    perRide:'$'+(cents/100).toFixed(2), rides:'\u00d7 '+rides+' rides', year:money(year)+'/yr',
+    foot:['NO REFUNDS ON DEFERRED SERVICE',SHARE_BASE_URL.replace(/^https:\/\/www\.|\/$/g,'')]
+  };
+}
+function renderReceipt(){
+  var r=receiptData();
+  function row(a,b,cls){ return '<div class="rc-row'+(cls?' '+cls:'')+'"><span>'+esc(a)+'</span><span>'+esc(b)+'</span></div>'; }
+  el('receipt').innerHTML='<div class="rc-mid"><b>'+esc(r.head[0])+'</b><br>'+esc(r.head[1])+'<br>'+esc(r.head[2])+'</div><hr>'+
+    r.rows.map(function(x){ return row(x[0],x[1]); }).join('')+'<hr>'+row('PER RIDE',r.perRide,'rc-total')+row(r.rides,r.year)+
+    '<div class="rc-bars" aria-hidden="true"></div><div class="rc-mid">'+esc(r.foot[0])+'</div>';
+}
+function drawReceipt(r){   // the same receipt on a canvas, at twice the size
+  var W=360, PAD=24, LH=19, SCALE=2;
+  var H=PAD*2+LH*(r.head.length+r.rows.length+1+r.foot.length)+28+3*16+34;
+  var c=document.createElement('canvas'); c.width=W*SCALE; c.height=H*SCALE;
+  var g=c.getContext('2d'); g.scale(SCALE,SCALE);
+  g.fillStyle='#FBFAF4'; g.fillRect(0,0,W,H); g.fillStyle='#18181B'; g.textBaseline='top';
+  var y=PAD;
+  function font(px,weight){ g.font=(weight||500)+' '+px+"px 'JetBrains Mono', ui-monospace, monospace"; }
+  function mid(t,weight){ font(12,weight); g.textAlign='center'; g.fillText(t,W/2,y); y+=LH; }
+  function pair(a,b,px,weight){ font(px||12,weight); g.textAlign='left'; g.fillText(a,PAD,y); g.textAlign='right'; g.fillText(b,W-PAD,y); }
+  function rule(){ g.save(); g.strokeStyle='#8A8A8A'; g.setLineDash([4,3]); g.beginPath(); g.moveTo(PAD,y+7.5); g.lineTo(W-PAD,y+7.5); g.stroke(); g.restore(); y+=16; }
+  r.head.forEach(function(t,i){ mid(t,i===0?700:500); });
+  rule();
+  r.rows.forEach(function(x){ pair(x[0],x[1]); y+=LH; });
+  rule();
+  pair('PER RIDE',r.perRide,18,700); y+=28;
+  pair(r.rides,r.year); y+=LH;
+  var bars=[2,2,1,4,3,2], x=PAD, i=0;
+  while(x<W-PAD){ var bw=bars[i%bars.length]; if(i%2===0) g.fillRect(x,y+6,Math.min(bw,W-PAD-x),26); x+=bw; i++; }
+  y+=34+16;
+  r.foot.forEach(function(t){ mid(t); });
+  return c;
+}
+function prepareShareImage(){
+  var btn=el('sheet-image'); shareImage=null; btn.disabled=true;
+  var fonts=(document.fonts && document.fonts.load)?Promise.all([500,700].map(function(w){ return document.fonts.load(w+" 12px 'JetBrains Mono'"); })).catch(function(){}):Promise.resolve();
+  var ready=Promise.race([fonts,new Promise(function(done){ setTimeout(done,FONT_WAIT_MS); })]);
+  ready.then(function(){
+    drawReceipt(receiptData()).toBlob(function(blob){
+      if(!blob || typeof File!=='function') return;
+      shareImage=new File([blob],'mtb-cost-per-ride.png',{type:'image/png'});
+      btn.textContent=canShareImage()?'Share image':'Save image';
+      btn.disabled=false;
+    },'image/png');
+  });
+}
+function canShareImage(){ return !!(shareImage && navigator.share && navigator.canShare && navigator.canShare({files:[shareImage]})); }
+function saveImage(){
+  var a=document.createElement('a'), url=URL.createObjectURL(shareImage);
+  a.href=url; a.download=shareImage.name;
+  el('share-sheet').appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+  setText('sheet-status','Image saved.');
+}
+function copyLink(){
   var url=buildShareURL();
-  function flash(){
-    btn.classList.add('copied');
-    setText('copy-tip','Link copied!');
-    setTimeout(function(){ btn.classList.remove('copied'); setText('copy-tip',''); },1800);
+  var line=el('share-sheet').open?'sheet-status':'copy-tip';
+  function done(){
+    setText(line,'Link copied!');
+    setTimeout(function(){ setText(line,''); },1800);
   }
   if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(url).then(flash).catch(function(){ prompt('Copy this link:',url); });
+    navigator.clipboard.writeText(url).then(done).catch(function(){ prompt('Copy this link:',url); });
   } else {
     prompt('Copy this link:',url);
+  }
+}
+document.addEventListener('click', function(e){
+  var c=e.target.closest?e.target.closest.bind(e.target):function(){ return null; };
+  var sheet=el('share-sheet');
+  if(c('#btn-share')){   // closest(): a click on the icon's <svg>/<path> must count too
+    if(!sheet.showModal){ copyLink(); return; }   // a browser with no <dialog>: copy the link, as before
+    renderReceipt(); setText('sheet-status',''); sheet.showModal(); prepareShareImage(); return;
+  }
+  if(e.target===sheet || c('#sheet-close')){ sheet.close(); return; }   // a click on the dialog itself is a click on the backdrop
+  if(c('#sheet-copy')){ copyLink(); return; }
+  if(c('#sheet-image') && shareImage){
+    if(!canShareImage()){ saveImage(); return; }
+    navigator.share({files:[shareImage]}).catch(function(err){ if(!err || err.name!=='AbortError') saveImage(); });
   }
 });
 
