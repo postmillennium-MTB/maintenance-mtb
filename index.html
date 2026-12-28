@@ -619,11 +619,7 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
       <path id="g-z0" fill="none" stroke="#0E7490" stroke-width="14" stroke-linecap="round"/>
       <path id="g-z1" fill="none" stroke="#D97706" stroke-width="14" stroke-linecap="round"/>
       <path id="g-z2" fill="none" stroke="#DC2626" stroke-width="14" stroke-linecap="round"/>
-      <line id="g-t0" stroke="#A1A1AA" stroke-width="2"/>
-      <line id="g-t1" stroke="#A1A1AA" stroke-width="2"/>
-      <line id="g-t2" stroke="#A1A1AA" stroke-width="2"/>
-      <line id="g-t3" stroke="#A1A1AA" stroke-width="2"/>
-      <line id="g-t4" stroke="#A1A1AA" stroke-width="2"/>
+      <g id="g-ticks"></g>   <!-- a tick at each zone edge, with its $ value between zones: built by initGauge() from ZONES -->
       <circle id="g-dot" r="6.5" fill="#18181B" stroke="#fff" stroke-width="2"/>
       <text class="g-num" x="100" y="77" text-anchor="middle"><tspan id="grand-total">$0</tspan><tspan class="g-yr" dx="3">/yr</tspan></text>
       <text class="g-mo" id="grand-mo" x="100" y="93" text-anchor="middle">approx. $0/mo</text>
@@ -963,6 +959,7 @@ function moneyShort(n){ return n>=1000?'$'+(Math.round(n/100)/10)+'K':'$'+Math.r
 
 // ── Gauge ──────────────────────────────────────────────────────────────────
 var G_CX=100, G_CY=94, G_R=72;   // dial centre + radius, in the gauge SVG's own units (viewBox 0 0 200 118)
+var G_LABEL_GAP=13;              // how far outside the arc's centre line the zone-edge $ values sit
 function polar(cx,cy,r,deg){
   var rad=deg*Math.PI/180;
   return [cx+r*Math.cos(rad), cy-r*Math.sin(rad)];
@@ -979,11 +976,17 @@ function angAt(t){ return 180-180*t; }
 
 function initGauge(){
   el('g-track').setAttribute('d', arc(G_CX,G_CY,G_R,180,0));
-  [0,.25,.5,.75,1].forEach(function(tt,i){
-    var a=angAt(tt), p1=polar(G_CX,G_CY,G_R-10,a), p2=polar(G_CX,G_CY,G_R+10,a), t=el('g-t'+i);
-    t.setAttribute('x1',p1[0].toFixed(2)); t.setAttribute('y1',p1[1].toFixed(2));
-    t.setAttribute('x2',p2[0].toFixed(2)); t.setAttribute('y2',p2[1].toFixed(2));
-  });
+  var edges=[ZONES[0].f].concat(ZONES.map(function(z){ return z.t; }));   // dial start, every zone boundary, dial end
+  el('g-ticks').innerHTML=edges.map(function(share,i){
+    var a=angAt(share), p1=polar(G_CX,G_CY,G_R-10,a), p2=polar(G_CX,G_CY,G_R+10,a);
+    var svg='<line x1="'+p1[0].toFixed(2)+'" y1="'+p1[1].toFixed(2)+'" x2="'+p2[0].toFixed(2)+'" y2="'+p2[1].toFixed(2)+'" stroke="#A1A1AA" stroke-width="2"/>';
+    if(i>0 && i<edges.length-1){   // only the boundaries between zones get a number; it sits outside the arc, leaning away from it
+      var p=polar(G_CX,G_CY,G_R+G_LABEL_GAP,a), side=Math.cos(a*Math.PI/180);
+      var anchor=side>0.5?'start':side<-0.5?'end':'middle';
+      svg+='<text class="g-lab" x="'+p[0].toFixed(2)+'" y="'+p[1].toFixed(2)+'" text-anchor="'+anchor+'">'+money(GMIN+share*(GMAX-GMIN))+'</text>';
+    }
+    return svg;
+  }).join('');
 }
 
 function updateGauge(total){
@@ -1107,6 +1110,11 @@ function el(id){ return document.getElementById(id); }
 function setText(id,v){ var e=el(id); if(e) e.textContent=v; }
 function setHTML(id,v){ var e=el(id); if(e) e.innerHTML=v; }
 
+/* A value with its unit: "$75", "2 tires", "1 tire". Plural units in the registries end in "s", which is dropped for exactly 1. */
+function withUnit(v,unit){
+  if(unit==='$') return '$'+v;
+  return v+(v===1?unit.replace(/s$/,''):unit);
+}
 /* What a screen reader should say for a value, where the bare number would mislead. null = the number is enough. */
 function spoken(unit,v){
   if(unit==='$') return '$'+v;
@@ -1115,7 +1123,7 @@ function spoken(unit,v){
 }
 /* Shows a slider's value beside its label and keeps the spoken version in step. */
 function showValue(id,unit,v){
-  setText('v-'+id,unit==='$'?'$'+v:v+unit);
+  setText('v-'+id,withUnit(v,unit));
   var r=el('r-'+id), say=spoken(unit,v); if(r && say) r.setAttribute('aria-valuetext',say);
 }
 
@@ -1124,7 +1132,7 @@ function showValue(id,unit,v){
    `aria` = a fuller accessible name for sliders whose visible label is not unique; start it with that label. */
 function sliderHTML(o){
   var L=LIMITS[o.id], min=L[0], max=L[1], step=L[2];
-  function fmt(v){ return o.unit==='$'?'$'+v:v+o.unit; }
+  function fmt(v){ return withUnit(v,o.unit); }
   return '<div class="item" id="item-'+o.id+'">'+
     '<div class="item-head">'+
       '<div class="item-label-group"><label for="r-'+o.id+'" class="item-label">'+esc(o.label)+'</label>'+(o.inline||'')+'</div>'+
@@ -1245,11 +1253,11 @@ function update(){
       }
     } else if(it.kind==='unit'){
       showValue(it.cost.id,'$',S[it.cost.id]);  setText('s-'+it.cost.id,money(annualOf[it.id])+'/yr total');
-      setText('v-'+it.qty.id,S[it.qty.id]+it.qty.unit); setText('s-'+it.qty.id,S[it.qty.id]+' x $'+S[it.cost.id]);
+      showValue(it.qty.id,it.qty.unit,S[it.qty.id]); setText('s-'+it.qty.id,S[it.qty.id]+' x $'+S[it.cost.id]);
     }
   });
   WS_INPUTS.forEach(function(w){
-    setText('v-'+w.id,S[w.id]+w.unit);
+    showValue(w.id,w.unit,S[w.id]);
     if(w.rocking && S[w.id]===1) setHTML('s-'+w.id,ROCKER_SVG+'<span class="sr-only">1 ride per week</span>');   // easter egg: a rocking chair instead of "1 rides/wk"
     else setText('s-'+w.id,w.sub.replace('{v}',S[w.id]));
   });
