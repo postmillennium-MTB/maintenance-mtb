@@ -20,6 +20,7 @@ Live: [postmillennium-mtb.github.io/maintenance-mtb](https://postmillennium-mtb.
 - **Ride Worksheet** — a collapsible section with its own **Reset worksheet to defaults** button (it leaves the cost dials alone), where you enter your riding volume (XC rides/week, miles/ride, enduro rides, and bike park days, which can be 0) and the tool suggests how many tires, brake pad sets, rotors, chains per year, and sealant refills you're likely to burn through per year
 - **Apply to dials** button — pushes all five worksheet suggestions into the dials: tire / pad / rotor quantities, the sealant dial (refills × $25), and the chain interval (chains/yr snapped to 4 / 6 / 12 / 24 / 36 months). Each value is clamped to its dial's range (max 7 tires, 12 pad sets, 4 rotors)
 - **Compact / regular view** — a link next to "Collapse all panels" switches density. Compact (default on screens up to 640px wide) trims padding, makes the chips 32px and the sliders 28px tall, and puts the chips on the label line when they fit; regular (default on larger screens) keeps the roomier 40px+ touch targets. The choice is saved only when you tap the link; otherwise it follows the screen width. Printing is unaffected
+- **Sticky total** — once the dial scrolls out of view, a slim bar at the top shows the yearly and monthly totals, the zone name and a miniature of the breakdown bar, so you can see what a slider changes. Hidden on the printout
 - **Collapsible panels** — tap a panel heading (Where it goes, 5-year outlook, Suspension & Pivots, Drivetrain, Ongoing Consumables, Ancillary) to collapse it; a collapsed panel still shows its yearly total. "Collapse all panels" / "Expand all panels" sits under the dial for quick navigation on a phone. Panels start open on every visit, and printing always shows everything
 - **Share and print icons** — Lucide paper-plane (share) and printer icon buttons sit under the PMR badge at the top. Share turns into a check mark with a "Link copied!" note for 2 seconds. Both are named by `aria-label`, 44px touch targets, and hidden on the printout
 - **Share link** — the paper-plane button copies a link to postmillenniumrenaissance.com/maintenance/ with your settings in the URL hash (`#s=…`), including the 5-year outlook settings. Links in the old `?s=` format still load. Malformed values fall back to defaults and out-of-range values are clamped
@@ -134,6 +135,7 @@ The headline number is **annualized**: a $175 cassette on a 24-month interval co
 - **Annualized**: every year carries each part's yearly share (a flat run-rate).
 - **Inflation**: 0–7% per year (default 3%). Year 1 is at today's prices; year *n* is multiplied by (1 + rate)^(n−1).
 - **Advanced: months since last replaced** (inside the card): per-part ages from 0–36 months. The first purchase is then due at *interval − age* months; a part already past its interval is replaced now (counted once, in year 1). Default is 0 (new today).
+- The chart is drawn at the width it is shown, so its labels stay 11px on a phone. On very narrow screens the bar totals shorten ($1.3K); the tooltip and table keep exact figures. Printing uses a fixed drawing width
 - A **View as table** section lists every number (per category, total, cumulative), and hovering, tapping or keyboard-focusing a year shows a tooltip.
 
 The 5-year totals differ between the two views because a cycle that has not finished (say, half of a 36-month chainring) is real run-rate but not yet cash. Both totals are shown in the callout.
@@ -168,6 +170,7 @@ What it does:
 
 - Touch targets: skip chips, interval badges and slider hit areas are 40px+ tall; buttons are 44px; the e-bike switch has a 44×44 hit area.
 - Text contrast on screen is 4.5:1 or better (secondary text is `#71717A`).
+- Every control has its own spoken name ("skip it: Chain", "Rides per week, Enduro / aggressive"), and dollar sliders announce dollars.
 - `prefers-reduced-motion` turns off every transition and animation, including the Game Over drop-in and the smooth scroll after Apply.
 - The Game Over overlay takes focus, closes on Escape / Enter / Space or a click, and returns focus to the button that opened it.
 
