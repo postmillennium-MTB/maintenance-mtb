@@ -16,14 +16,16 @@ Live: [postmillennium-mtb.github.io/maintenance-mtb](https://postmillennium-mtb.
 - **Annualized math** — every line item is converted to a per-year cost regardless of its service interval, so the grand total is always apples-to-apples
 - **Semicircle gauge** showing Budget / Typical / Premium zones at a glance, with a tick and dollar value at each zone edge ($1,280 and $2,050, derived from `ZONES`, `GMIN` and `GMAX`), with the yearly and monthly totals inside the dial
 - **"Where it goes" breakdown bar** showing the proportion of spend across four categories
-- **5-year outlook** — a stacked-bar chart of projected spend per year, with a **Cash timing / Annualized** toggle and a 0–7% inflation dropdown (details below)
+- **5-year outlook** — projected spend per year as **Cash timing** or **Annualized** stacked bars, or as a replacement **Calendar** showing which part is bought in which year, with a 0–7% inflation dropdown (details below)
+- **Ride your season** — a week-by-week view of one season: spend climbing, parts wearing out and suspension service clocks (details below)
 - **Ride Worksheet** — a collapsible section with its own **Reset worksheet to defaults** button (it leaves the cost dials alone), where you enter your riding volume (XC rides/week, miles/ride, enduro rides, and bike park days, which can be 0) and the tool suggests how many tires, brake pad sets, rotors, chains per year, and sealant refills you're likely to burn through per year
 - **Apply to dials** button — pushes all five worksheet suggestions into the dials: tire / pad / rotor quantities, the sealant dial (refills × $25), and the chain interval (chains/yr snapped to 4 / 6 / 12 / 24 / 36 months). Each value is clamped to its dial's range (max 7 tires, 12 pad sets, 4 rotors)
 - **Compact / regular view** — a link next to "Collapse all panels" switches density. Compact (default on screens up to 640px wide) trims padding, makes the chips 32px and the sliders 28px tall, and puts the chips on the label line when they fit; regular (default on larger screens) keeps the roomier 40px+ touch targets. The choice is saved only when you tap the link; otherwise it follows the screen width. Printing is unaffected
 - **Sticky total** — once the dial scrolls out of view, a slim bar at the top shows the yearly and monthly totals, the zone name and a miniature of the breakdown bar, so you can see what a slider changes. Hidden on the printout
-- **Collapsible panels** — tap a panel heading (Where it goes, 5-year outlook, Suspension & Pivots, Drivetrain, Ongoing Consumables, Ancillary) to collapse it; a collapsed panel still shows its yearly total. "Collapse all panels" / "Expand all panels" sits under the dial for quick navigation on a phone. Panels start open on every visit, and printing always shows everything
-- **Share and print icons** — Lucide paper-plane (share) and printer icon buttons sit under the PMR badge at the top. Share turns into a check mark with a "Link copied!" note for 2 seconds. Both are named by `aria-label`, 44px touch targets, and hidden on the printout
-- **Share link** — the paper-plane button copies a link to postmillenniumrenaissance.com/maintenance/ with your settings in the URL hash (`#s=…`), including the 5-year outlook settings. Links in the old `?s=` format still load. Malformed values fall back to defaults and out-of-range values are clamped
+- **Collapsible panels** — tap a panel heading (Where it goes, 5-year outlook, Ride your season, Suspension & Pivots, Drivetrain, Ongoing Consumables, Ancillary) to collapse it; a collapsed panel still shows its yearly total. "Collapse all panels" / "Expand all panels" sits under the dial for quick navigation on a phone. Panels start open on every visit, and printing always shows everything
+- **Share and print icons** — Lucide paper-plane (share) and printer icon buttons sit under the PMR badge at the top, 36px with a 42px tap area, named by `aria-label` and hidden on the printout
+- **Share sheet** — the paper-plane button opens a per-ride receipt with **Copy link** and **Share image** (**Save image** where the browser cannot share files). See *Per-ride receipt* below
+- **Share link** — **Copy link** copies postmillenniumrenaissance.com/maintenance/ with your settings in the URL hash (`#s=…`), including the 5-year outlook view and riding speed. Links in the old `?s=` format still load. Malformed values fall back to defaults and out-of-range values are clamped
 - **E-bike battery toggle** — adds a $25/yr reserve for eventual battery replacement; off by default for analog bikes
 - **Reset to defaults** button
 
@@ -131,6 +133,7 @@ Only page chrome changes. Cards, controls and every chart / gauge color are the 
 
 The headline number is **annualized**: a $175 cassette on a 24-month interval counts as $87.50 a year. Real cash is lumpier, so the chart shows both views of the next five years:
 
+- **Calendar**: the cash-timing view as a table, one row per part bought outright (a boxed figure is a purchase) plus the costs spread through the year (underlined). Tap a year to see what comes due. It reads the same `projection()` as the bars, so the year totals always match. Screen only: paper prints the bar chart
 - **Cash timing** (default): a part is bought when its interval ends. With every part new today, a 24-month chain and cassette land in years 2 and 4, a 36-month chainring in year 3, and annual services every year. Consumables, tires/pads/rotors and the battery reserve are spread evenly. The callout names the peak year and the monthly set-aside: the smallest level amount that is never behind at any year-end, rounded up (the maximum over years *n* of cumulative spend ÷ 12*n*). Anything already overdue is listed separately as "Overdue now" and left out of the monthly figure.
 - **Annualized**: every year carries each part's yearly share (a flat run-rate).
 - **Inflation**: 0–7% per year (default 3%). Year 1 is at today's prices; year *n* is multiplied by (1 + rate)^(n−1).
@@ -144,13 +147,35 @@ The 5-year totals differ between the two views because a cycle that has not fini
 
 ---
 
+## Ride your season
+
+One season is one year of the dials laid over `WEEKS_PER_SEASON` (30) weeks, so the week-30 total always equals the headline. Drag the chart or the week slider, or press **Play season**.
+
+**How the money lands** (set per item with `season` in `ITEMS`):
+
+- `start`: fork, shock and dropper service are paid before week 1
+- `wear`: a part is bought each time it wears out, at the dial's quantity or interval (4 pad sets = one every 7.5 weeks; sealant is one refill per `SEALANT_REFILL_COST`)
+- everything else, and anything replaced less than once a season, is set aside evenly
+
+**Wear meters** follow the same dial quantities. If they differ from what the Ride Worksheet suggests, the panel says so and offers to set the dials (skipped items stay skipped).
+
+**Suspension service clocks** are information only and do not change the money. Ride hours are worksheet mi-equivalent miles ÷ average speed (`SPEED_INPUT`, default 8 mph, our assumption; adjustable and carried in the share link). At the defaults that is about 215 hours a season. The intervals in `SERVICE_CLOCKS` come from the [SRAM / RockShox service interval chart](https://www.sram.com/globalassets/document-hierarchy/service-manuals/sramrockshox-service-interval-counter-mat.pdf) (GEN.0000000005593 Rev H): 50 hours for fork lower legs and the rear air can (100 hours on newer Super Deluxe and Vivid air cans), 200 hours for damper and spring on current forks and Deluxe / Super Deluxe shocks. These are maker's maximums; Fox publishes a different schedule.
+
+---
+
+## Per-ride receipt
+
+Yearly cost ÷ rides per year, line by line. Rides = (XC + enduro rides/week) × 30 + park days, from the Ride Worksheet (155 at the defaults, so $975 is $6.29 a ride). The cents are rounded so the lines add up to the per-ride total. The image is drawn in the browser on a canvas; nothing is uploaded.
+
+---
+
 ## Printing and PDF export
 
 The page has a dedicated print stylesheet (one `@media print` block at the end of the `<style>` section, with a header comment explaining each group). Use the **Print / save as PDF** button, or Ctrl/Cmd+P, then choose "Save as PDF".
 
 What it does:
 
-- Two pages, Letter or A4 (the 5-year chart prints on page 1; Ancillary tucks under Suspension to make room; the chart's controls, advanced inputs and table are screen-only) (no fixed paper size is forced; margins only)
+- Two pages, Letter or A4 (the 5-year chart prints on page 1; Ancillary tucks under Suspension to make room; the chart's controls, advanced inputs and table are screen-only, as are Ride your season, the calendar and the share sheet) (no fixed paper size is forced; margins only)
 - Prints correctly whether or not "Background graphics" is ticked (`print-color-adjust: exact`)
 - Print-only colors (`--p-*` tokens): all text at 4.8:1 or better against white, hairlines darkened so they survive a laser printer
 - Grayscale-safe: breakdown bar and chart segments use solid / hatch / dot / plain textures, skipped items use strike-through plus a "SKIPPED" tag, the e-bike switch prints as ON / OFF
@@ -168,10 +193,11 @@ What it does:
 
 ## Accessibility
 
-- Touch targets: skip chips, interval badges and slider hit areas are 40px+ tall; buttons are 44px; the e-bike switch has a 44×44 hit area.
+- Touch targets: skip chips, interval badges and slider hit areas are 40px+ tall in the regular view; buttons are 44px (the three icon buttons are 36px with a 42px tap area); the e-bike switch has a 44×44 hit area.
 - Text contrast on screen is 4.5:1 or better (secondary text is `#71717A`).
 - Every control has its own spoken name ("skip it: Chain", "Rides per week, Enduro / aggressive"), and dollar sliders announce dollars.
 - `prefers-reduced-motion` turns off every transition and animation, including the Game Over drop-in and the smooth scroll after Apply.
+- The share sheet is a modal `<dialog>`: **Copy link** takes focus, Escape or a tap outside closes it, and focus returns to the share button. The season chart has a week slider for keyboard and screen-reader users, and the calendar is a real table.
 - The Game Over overlay takes focus, closes on Escape / Enter / Space or a click, and returns focus to the button that opened it.
 
 ---
@@ -194,7 +220,8 @@ All content lives in one contiguous data block at the top of the script, ending 
 
 | To add… | Do this |
 |---|---|
-| A line item | One entry in `ITEMS` (put it at the **end** of the array). The slider, skip chip, interval badge, totals, chart, "months since replaced" input and share link all derive from it. |
+| A line item | One entry in `ITEMS` (put it at the **end** of the array). The slider, skip chip, interval badge, totals, chart, calendar, season, receipt, "months since replaced" input and share link all derive from it. Optional: `short` (name in the calendar and receipt), `season`, `meter`. |
+| A service clock | One entry in `SERVICE_CLOCKS`. |
 | A cost category | One entry in `SECTIONS` (name, color, print texture), then point `ITEMS` entries at it with `sec`. |
 | A worksheet input / result | One entry in `WS_INPUTS` / `WS_RESULTS` (and use it in `suggestions()`). |
 | A wear assumption change | Edit the named constant at the top of the data block, and the README table above. |
