@@ -30,7 +30,8 @@
     · projection() .............. 5-year spend, cash timing vs annualized
     · setAside() ................ monthly saving that is never behind at a year-end, plus what is overdue
     · build() / update() ........ page construction and display
-    · renderProjection() ........ the chart, callout and table
+    · renderProjection() ........ the chart, callout and table; drawn at the width it is shown, so chart text stays readable
+    · sticky total .............. syncSticky(): the slim total bar that appears once the dial scrolls away
     · share link, print, init
 
   TO ADD A LINE ITEM:        add ONE entry to ITEMS (at the end of the array).
@@ -319,8 +320,8 @@ details.ws[open] .panel-chev{transform:none}
 /* chart marks: hairline solid recessive grid, muted axis text, bars lift on hover/focus */
 #proj-svg .grid{stroke:#E4E4E7;stroke-width:1}
 #proj-svg .base{stroke:#A1A1AA;stroke-width:1}
-#proj-svg .ax{font-family:'JetBrains Mono',monospace;font-size:8.5px;fill:#71717A}
-#proj-svg .bar-val{font-family:'JetBrains Mono',monospace;font-size:8.5px;font-weight:700;fill:#3F3F46}
+#proj-svg .ax{font-family:'JetBrains Mono',monospace;font-size:11px;fill:#71717A}   /* 1 SVG unit = 1 px on screen (see chartWidth), so 11px really is 11px */
+#proj-svg .bar-val{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;fill:#3F3F46}
 #proj-svg .seg{fill:var(--cat)}
 #proj-svg .tx{opacity:0}   /* print-only texture overlay */
 #proj-svg .hit{fill:transparent}   /* bigger than the bar: the whole year column is the hover / tap target */
@@ -356,6 +357,7 @@ details.proj-table th[scope="row"]{text-align:left;color:#71717A}
   [data-density="compact"] .card{padding:.875rem 1rem;margin-bottom:.75rem;border-radius:.875rem}
   [data-density="compact"] .gauge-card{padding:.5rem 1rem .25rem;border-radius:1.25rem}
   [data-density="compact"] #gauge-svg{max-width:13.5rem}
+  [data-density="compact"] .g-lab{font-size:9.5px}   /* BUDGET / TYPICAL / PREMIUM: about 10px on a phone */
   [data-density="compact"] .top-row{margin-bottom:.75rem}
   [data-density="compact"] .sections{gap:.75rem}
   [data-density="compact"] .panel-body{padding-top:.1rem}
@@ -374,6 +376,21 @@ details.proj-table th[scope="row"]{text-align:left;color:#71717A}
   [data-density="compact"] .ws-group{margin:.25rem 0 0}
   [data-density="compact"] .ws-result{margin-top:.5rem;padding:.75rem}
 }
+
+/* ── Sticky total ──
+   Appears once the dial has scrolled away, so a slider's effect stays visible on a long phone page. position:fixed is
+   relative to the iframe's own viewport, and the PMR wrapper scrolls inside the frame, so it works embedded.
+   scroll-padding keeps a keyboard-focused control from hiding underneath it. */
+@media screen{html{scroll-padding-top:3.5rem}}
+.sticky{position:fixed;top:0;left:0;right:0;z-index:20;background:#fff;border-bottom:1px solid #E4E4E7;box-shadow:0 2px 8px rgba(0,0,0,.08);transform:translateY(-110%);visibility:hidden;transition:transform .18s,visibility 0s .18s}
+.sticky.show{transform:none;visibility:visible;transition:transform .18s}
+.sticky-row{display:flex;align-items:baseline;gap:.6rem;max-width:30rem;margin:0 auto;padding:.5rem 1rem .4rem;white-space:nowrap}
+.sticky-total{font-family:'JetBrains Mono',monospace;font-size:1.15rem;font-weight:700;color:#18181B;font-variant-numeric:tabular-nums}
+.sticky-yr{font-size:.7rem;font-weight:500;color:#71717A;margin-left:.15rem}
+.sticky-mo{font-family:'JetBrains Mono',monospace;font-size:.75rem;color:#71717A}
+.sticky-zone{display:flex;align-items:center;gap:.35rem;margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:.7rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#52525B}
+.sticky-dot{width:8px;height:8px;border-radius:999px}
+.sticky-bar{display:flex;height:4px;background:#F4F4F5}   /* the "Where it goes" bar in miniature */
 
 /* ── Skip it ── */
 .skip-btn{font-family:'JetBrains Mono',monospace;font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;min-height:40px;min-width:40px;padding:.25rem .7rem;border-radius:.375rem;border:1px solid #E4E4E7;background:#fff;color:#71717A;cursor:pointer;flex-shrink:0;line-height:1.4}
@@ -436,7 +453,7 @@ details.proj-table th[scope="row"]{text-align:left;color:#71717A}
 body{background:#fff;color:var(--p-ink);min-height:0}
 
 /* ── Chrome that is meaningless on paper ── */
-.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.tip,.chevron,.bat-egg,#go-overlay,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
+.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.tip,.chevron,.bat-egg,#go-overlay,.sticky,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
 .skip-btn.active{border:1px solid var(--p-ink2);background:#fff;color:var(--p-ink2);font-size:.75rem}
 .pmr-badge{width:44px;height:44px}
 /* Screen touch targets (40px chips, 40px-tall sliders) would bloat the page; paper doesn't need them. */
@@ -544,7 +561,7 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
 .proj-callout strong{color:var(--p-ink)}
 #proj-svg{max-width:3.3in}
 #proj-svg .tx{opacity:1}
-#proj-svg .ax,#proj-svg .bar-val{font-size:11px}   /* the chart is ~3.3in wide on paper, so its SVG text is bumped to stay >= 7pt */
+/* The chart is redrawn at PRINT_W for the print job (beforeprint), so the same 11px text lands at >= 7pt in its ~3.3in width. */
 #proj-svg .ax{fill:var(--p-muted)}
 #proj-svg .bar-val{fill:var(--p-ink)}
 #proj-svg .grid{stroke:var(--p-hair)}
@@ -560,7 +577,16 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
 <!-- Texture layers (see COLOR SCHEMES in the CSS). Decorative, so hidden from assistive tech. They must be the first children of <body>. -->
 <div class="texture" aria-hidden="true"></div>
 <div class="texture-2" aria-hidden="true"></div>
-<div class="wrap">
+<!-- Sticky total (see Sticky total in the CSS and script). A visual copy of the dial, so it is hidden from assistive tech. -->
+<div class="sticky" id="sticky" aria-hidden="true">
+  <div class="sticky-row">
+    <span class="sticky-total"><span id="sticky-total">$0</span><span class="sticky-yr">/yr</span></span>
+    <span class="sticky-mo" id="sticky-mo"></span>
+    <span class="sticky-zone"><span class="sticky-dot" id="sticky-dot"></span><span id="sticky-zone"></span></span>
+  </div>
+  <div class="sticky-bar" id="sticky-bar"></div>
+</div>
+<main class="wrap">
   <div class="top-row">
     <div>
       <p class="eyebrow">Post Millennium Renaissance</p>
@@ -700,7 +726,7 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
       <p class="print-foot-date">Estimate printed <span id="print-date"></span>. Ballpark figures at typical US retail pricing.</p>
     </div>
   </div>
-</div>
+</main>
 
 <div id="go-overlay" role="alertdialog" aria-modal="true" tabindex="-1" aria-label="Game over — brake pads cannot be skipped">
   <div class="go-box">
@@ -745,6 +771,7 @@ var PROJECTION_YEARS=5;        // length of the outlook chart. Changing it needs
 var INFLATION_CHOICES=[0,1,2,3,4,5,6,7];   // % per year offered in the 5-year outlook's dropdown
 var DEFAULT_INFLATION=3;       // % per year selected on first load
 var MAX_AGE_MONTHS=36;         // top of the "months since last replaced" sliders (= the longest interval)
+var STICKY_AT_PX=40;           // the sticky total appears once less than this much of the dial is still on screen
 var SHARE_BASE_URL='https://www.postmillenniumrenaissance.com/maintenance/';   // share links always point at the PMR page, not the bare github.io frame
 
 /* ==== THEMES REGISTRY — the color schemes the swatch button cycles through, in order. ====
@@ -801,7 +828,7 @@ var SECTIONS=[
        smooth true = a yearly allowance, not a discrete purchase: the 5-year cash view spreads it evenly
               and it gets no "months since last replaced" input
        skip   skip-chip group (items sharing a group skip together). `skipEgg:true` = the chip triggers the Game Over joke
-   kind 'unit'  a price x a yearly quantity (two sliders)
+   kind 'unit'  a price x a yearly quantity (two sliders); `label` names it for screen readers on the skip chip
        cost{id,label,min,max,step,def,badge}   qty{id,label,min,max,step,def,unit,badge}   skip   as above
    kind 'toggle' an on/off yearly reserve:  stateKey · annual ($/yr) · badge · desc (HTML) · egg (text shown while ON)
 
@@ -823,13 +850,13 @@ var ITEMS=[
 
   {sec:'on',kind:'svc',id:'chainLube',label:'Chain lube or wax',min:30,max:100,step:5,def:50,badge:'Annual',months:12,smooth:true,skip:'chainLube'},
   {sec:'on',kind:'svc',id:'sealant',label:'Tubeless sealant',min:25,max:100,step:5,def:50,badge:'Annual',assumed:true,months:12,smooth:true,skip:'sealant'},
-  {sec:'on',kind:'unit',id:'tires',skip:'tires',
+  {sec:'on',kind:'unit',id:'tires',label:'Tires',skip:'tires',
     cost:{id:'tireCost',label:'Tire — price each',min:50,max:110,step:5,def:75,badge:'Per tire'},
     qty:{id:'tireQty',label:'Tires per year',min:1,max:7,step:1,def:2,unit:' tires',badge:'Qty'}},
-  {sec:'on',kind:'unit',id:'pads',skip:'pads',skipEgg:true,
+  {sec:'on',kind:'unit',id:'pads',label:'Brake pads',skip:'pads',skipEgg:true,
     cost:{id:'padCost',label:'Brake pads — price per set',min:15,max:50,step:5,def:25,badge:'Per set'},
     qty:{id:'padQty',label:'Pad sets per year',min:1,max:12,step:1,def:2,unit:' sets',badge:'Qty'}},
-  {sec:'on',kind:'unit',id:'rotors',skip:'rotors',
+  {sec:'on',kind:'unit',id:'rotors',label:'Brake rotors',skip:'rotors',
     cost:{id:'rotorCost',label:'Brake rotor — price each',min:20,max:100,step:5,def:50,badge:'Per rotor'},
     qty:{id:'rotorQty',label:'Rotors per year',min:0,max:4,step:1,def:1,unit:' rotors',badge:'Qty'}},
 
@@ -881,6 +908,7 @@ var LIMITS={};                    // [min,max,step] per slider key. The single s
 var SKIPMAP={};                   // skip group -> the slider ids that dim together
 var INTERVAL_KEYS=[];             // state keys of the interval badges
 var INTERVALS_OF={};              // state key -> the months that badge accepts
+var INTERVAL_NAMES={};            // state key -> item label, so each badge has its own spoken name
 var AGED_ITEMS=[];                // items that get a "months since last replaced" input
 var SECTION_IDS=SECTIONS.map(function(s){ return s.id; });
 (function deriveTables(){
@@ -889,7 +917,7 @@ var SECTION_IDS=SECTIONS.map(function(s){ return s.id; });
     var group=[];
     if(it.kind==='svc'){
       addLimit(it.id,it); group.push(it.id);
-      if(it.intKey){ INTERVAL_KEYS.push(it.intKey); INTERVALS_OF[it.intKey]=it.intervals||INT; D[it.intKey]=it.defMonths; }
+      if(it.intKey){ INTERVAL_KEYS.push(it.intKey); INTERVALS_OF[it.intKey]=it.intervals||INT; INTERVAL_NAMES[it.intKey]=it.label; D[it.intKey]=it.defMonths; }
       if(!it.smooth){ AGED_ITEMS.push(it); LIMITS['age_'+it.id]=[0,MAX_AGE_MONTHS,1]; D['age_'+it.id]=0; }
     } else if(it.kind==='unit'){
       addLimit(it.cost.id,it.cost); addLimit(it.qty.id,it.qty); group.push(it.cost.id,it.qty.id);
@@ -960,11 +988,11 @@ function initGauge(){
 
 function updateGauge(total){
   var t=Math.min(1,Math.max(0,(total-GMIN)/(GMAX-GMIN)));
-  var zoneName=ZONES[0].name;
+  var zone=ZONES[0];
   ZONES.forEach(function(z,i){
     var end=Math.min(z.t,t), e=el('g-z'+i);
     e.setAttribute('d', end>z.f ? arc(G_CX,G_CY,G_R,angAt(z.f),angAt(end)) : '');
-    if(t>=z.f) zoneName=z.name;
+    if(t>=z.f) zone=z;
   });
   // A dot at the end of the fill replaces the old needle: a needle would cross the $ figures now inside the dial.
   var p=polar(G_CX,G_CY,G_R,angAt(t));
@@ -972,7 +1000,11 @@ function updateGauge(total){
   el('g-dot').setAttribute('cy',p[1].toFixed(2));
   setText('grand-total',money(total));
   setText('grand-mo','approx. '+money(total/12)+'/mo');
-  el('gauge-svg').setAttribute('aria-label','Estimated annual maintenance cost '+money(total)+' per year, about '+money(total/12)+' per month, '+zoneName+' range');
+  el('gauge-svg').setAttribute('aria-label','Estimated annual maintenance cost '+money(total)+' per year, about '+money(total/12)+' per month, '+zone.name+' range');
+  setText('sticky-total',money(total));
+  setText('sticky-mo',money(total/12)+'/mo');
+  setText('sticky-zone',zone.name);
+  el('sticky-dot').style.background=zone.c;
 }
 
 
@@ -1075,8 +1107,21 @@ function el(id){ return document.getElementById(id); }
 function setText(id,v){ var e=el(id); if(e) e.textContent=v; }
 function setHTML(id,v){ var e=el(id); if(e) e.innerHTML=v; }
 
+/* What a screen reader should say for a value, where the bare number would mislead. null = the number is enough. */
+function spoken(unit,v){
+  if(unit==='$') return '$'+v;
+  if(unit===' mo') return v+(v===1?' month':' months');
+  return null;
+}
+/* Shows a slider's value beside its label and keeps the spoken version in step. */
+function showValue(id,unit,v){
+  setText('v-'+id,unit==='$'?'$'+v:v+unit);
+  var r=el('r-'+id), say=spoken(unit,v); if(r && say) r.setAttribute('aria-valuetext',say);
+}
+
 /* One slider row. Range comes from LIMITS (never typed twice). `inline` = plain badge HTML beside the label;
-   `chips` = clickable buttons (interval badge, skip) that get their own 40px-tall row under the label on screen. */
+   `chips` = clickable buttons (interval badge, skip) that get their own 40px-tall row under the label on screen.
+   `aria` = a fuller accessible name for sliders whose visible label is not unique; start it with that label. */
 function sliderHTML(o){
   var L=LIMITS[o.id], min=L[0], max=L[1], step=L[2];
   function fmt(v){ return o.unit==='$'?'$'+v:v+o.unit; }
@@ -1086,23 +1131,29 @@ function sliderHTML(o){
       '<span id="v-'+o.id+'" class="item-val">'+fmt(S[o.id])+'</span>'+
       (o.chips?'<div class="item-chips">'+o.chips+'</div>':'')+
     '</div>'+
-    '<input type="range" id="r-'+o.id+'" data-key="'+o.id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+S[o.id]+'">'+
+    '<input type="range" id="r-'+o.id+'" data-key="'+o.id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+S[o.id]+'"'+
+      (o.aria?' aria-label="'+esc(o.aria)+'"':'')+(spoken(o.unit,S[o.id])?' aria-valuetext="'+spoken(o.unit,S[o.id])+'"':'')+'>'+
     '<div class="ticks"><span>'+fmt(min)+'</span><span id="s-'+o.id+'">'+(o.sub||'')+'</span><span>'+fmt(max)+'</span></div>'+
   '</div>';
 }
 function plainBadge(text,assumed){ return '<span class="badge'+(assumed?' badge-a':'')+'">'+esc(text)+(assumed?'*':'')+'</span>'; }
-function skipChip(group){ return '<button class="skip-btn" data-skip="'+group+'" aria-pressed="false">skip it</button>'; }
+function skipChip(group,name){ return '<button class="skip-btn" data-skip="'+group+'" aria-pressed="false" aria-label="skip it: '+esc(name)+'">skip it</button>'; }   // name stays fixed; aria-pressed carries the state
+function syncBadge(key){
+  var b=el('ib-'+key); if(!b) return;
+  b.innerHTML=S[key]+' mo &#10227;';
+  b.setAttribute('aria-label',S[key]+' mo interval: '+INTERVAL_NAMES[key]+'. Change');
+}
 
 function itemHTML(it){
   if(it.kind==='svc'){
     var inline='', chips='';
     if(it.intKey) chips='<button class="badge badge-btn" id="ib-'+it.intKey+'" data-ikey="'+it.intKey+'">'+S[it.intKey]+' mo &#10227;</button>';
     else inline=plainBadge(it.badge,it.assumed);
-    if(it.skip) chips+=skipChip(it.skip);
+    if(it.skip) chips+=skipChip(it.skip,it.label);
     return sliderHTML({id:it.id,label:it.label,unit:'$',inline:inline,chips:chips});
   }
   if(it.kind==='unit'){
-    return sliderHTML({id:it.cost.id,label:it.cost.label,unit:'$',inline:plainBadge(it.cost.badge),chips:it.skip?skipChip(it.skip):''})+
+    return sliderHTML({id:it.cost.id,label:it.cost.label,unit:'$',inline:plainBadge(it.cost.badge),chips:it.skip?skipChip(it.skip,it.label):''})+
            sliderHTML({id:it.qty.id,label:it.qty.label,unit:it.qty.unit,inline:plainBadge(it.qty.badge)});
   }
   if(it.kind==='toggle'){
@@ -1141,10 +1192,15 @@ function build(){
     return '<div class="legend-item"><span class="legend-dot cat tex-'+s.texture+'" style="--cat:'+s.color+'"></span><span class="legend-name">'+esc(s.legend)+'</span></div>';
   }).join('');
 
+  el('sticky-bar').innerHTML=SECTIONS.map(function(s){
+    return '<div class="bar-seg cat" id="mini-'+s.id+'" style="--cat:'+s.color+'"></div>';
+  }).join('');
+
   // Worksheet inputs + result cells
   var wsHTML=WS_GROUPS.map(function(g,gi){
     var rows=WS_INPUTS.filter(function(w){ return w.group===g.id; }).map(function(w,i){
-      return (i?'<div class="ws-rule"></div>':'')+sliderHTML({id:w.id,label:w.label,unit:w.unit,sub:w.rocking&&S[w.id]===1?ROCKER_SVG:''});
+      var repeated=WS_INPUTS.filter(function(x){ return x.label===w.label; }).length>1;   // "Rides per week" exists for XC and Enduro
+      return (i?'<div class="ws-rule"></div>':'')+sliderHTML({id:w.id,label:w.label,unit:w.unit,sub:w.rocking&&S[w.id]===1?ROCKER_SVG:'',aria:repeated?w.label+', '+g.title:''});
     }).join('');
     return '<p class="ws-group">'+esc(g.title)+'</p><div id="ws-'+g.id+'">'+rows+'</div>'+(gi<WS_GROUPS.length-1?'<div class="ws-divider"></div>':'');
   }).join('');
@@ -1155,7 +1211,7 @@ function build(){
 
   // Advanced: months since last replaced (one slider per non-smooth svc item)
   el('adv-body').innerHTML=AGED_ITEMS.map(function(it){
-    return sliderHTML({id:'age_'+it.id,label:it.label,unit:' mo'});
+    return sliderHTML({id:'age_'+it.id,label:it.label,unit:' mo',aria:it.label+', months since last replaced'});
   }).join('');
 
   // Inflation dropdown
@@ -1171,22 +1227,24 @@ function update(){
   updateGauge(grand);
   SECTIONS.forEach(function(s){
     setText('t-'+s.id,money(totals[s.id])+'/yr');
-    var seg=el('bar-'+s.id); if(seg) seg.style.width=(grand>0?totals[s.id]/grand*100:0)+'%';
+    var share=(grand>0?totals[s.id]/grand*100:0)+'%';
+    var seg=el('bar-'+s.id); if(seg) seg.style.width=share;
+    var mini=el('mini-'+s.id); if(mini) mini.style.width=share;
     setText('leg-'+s.id,money(totals[s.id]));
   });
 
   // Per-slider value + helper line
   ITEMS.forEach(function(it){
     if(it.kind==='svc'){
-      setText('v-'+it.id,'$'+S[it.id]);
+      showValue(it.id,'$',S[it.id]);
       setText('s-'+it.id,money(annualOf[it.id])+'/yr equiv.');
       if(!it.smooth){
         var age=S['age_'+it.id], m=monthsOf(it);
-        setText('v-age_'+it.id,age+' mo');
+        showValue('age_'+it.id,' mo',age);
         setText('s-age_'+it.id,age>=m?'due now':'next in '+(m-age)+' mo');
       }
     } else if(it.kind==='unit'){
-      setText('v-'+it.cost.id,'$'+S[it.cost.id]);  setText('s-'+it.cost.id,money(annualOf[it.id])+'/yr total');
+      showValue(it.cost.id,'$',S[it.cost.id]);  setText('s-'+it.cost.id,money(annualOf[it.id])+'/yr total');
       setText('v-'+it.qty.id,S[it.qty.id]+it.qty.unit); setText('s-'+it.qty.id,S[it.qty.id]+' x $'+S[it.cost.id]);
     }
   });
@@ -1206,9 +1264,20 @@ function update(){
 
 
 // ── 5-year outlook chart ───────────────────────────────────────────────────
-/* Geometry, in the chart SVG's own units (viewBox 0 0 340 196). Bars follow the data-viz mark spec:
-   <= 24 thick, 4px rounded top, square on the baseline, 2px surface gap between stacked segments. */
-var VB_W=340, PLOT_L=44, PLOT_R=334, PLOT_T=18, PLOT_B=170;
+/* Geometry, in the chart SVG's own units. On screen the viewBox is as wide as the chart is shown, so 1 unit = 1 px and
+   text keeps its CSS size on a phone instead of shrinking with the drawing. Print uses one fixed width. Bars follow the
+   data-viz mark spec: <= 24 thick, 4px rounded top, square on the baseline, 2px surface gap between stacked segments. */
+var CHART_H=196, PRINT_W=340;      // drawing height; drawing width used on paper
+var CHART_MIN_W=240;               // narrower than this, the drawing scales down instead of crowding
+var LABEL_MIN_SLOT=44;             // year columns narrower than this show $1.3K instead of $1,268
+var PLOT_L=44, PLOT_GAP_R=6, PLOT_T=18, PLOT_B=170;
+var chartW=PRINT_W, printing=false;
+function chartWidth(){
+  if(printing) return PRINT_W;
+  var w=el('proj-svg').parentNode.clientWidth;
+  return w>0?Math.max(CHART_MIN_W,w):chartW;   // 0 while the panel is collapsed: keep the last width
+}
+function slotWidth(){ return (chartW-PLOT_GAP_R-PLOT_L)/PROJECTION_YEARS; }
 var BAR_W=24, BAR_GAP=2, BAR_RADIUS=4, Y_TICKS=4;
 
 function niceStep(max){   // a round step (1/2/2.5/5 x 10^n) that puts about Y_TICKS gridlines under `max`
@@ -1233,7 +1302,10 @@ function renderProjection(){
   var other=S.cashView?proj.ann:proj.cash;
   var maxTotal=Math.max.apply(null,rows.map(function(r){ return r.total; }));
   var step=maxTotal>0?niceStep(maxTotal):100, top=Math.max(step,Math.ceil(maxTotal/step)*step);
-  var ph=PLOT_B-PLOT_T, slot=(PLOT_R-PLOT_L)/PROJECTION_YEARS;
+  chartW=chartWidth();
+  el('proj-svg').setAttribute('viewBox','0 0 '+chartW+' '+CHART_H);
+  var ph=PLOT_B-PLOT_T, slot=slotWidth(), PLOT_R=chartW-PLOT_GAP_R;
+  var barLabel=slot<LABEL_MIN_SLOT?moneyShort:money;
   function yOf(v){ return PLOT_B-v/top*ph; }
 
   var svg=chartDefs();
@@ -1264,7 +1336,7 @@ function renderProjection(){
     });
     svg+='<g class="slot" tabindex="0" data-i="'+i+'" aria-label="Year '+(i+1)+': '+money(r.total)+'">'+
          '<rect class="hit" x="'+(PLOT_L+i*slot).toFixed(1)+'" y="'+(PLOT_T-14)+'" width="'+slot.toFixed(1)+'" height="'+(ph+14+22)+'"/>'+segs+
-         (r.total>0?'<text class="bar-val" x="'+cx.toFixed(1)+'" y="'+(cursor-5).toFixed(1)+'" text-anchor="middle">'+money(r.total)+'</text>':'')+
+         (r.total>0?'<text class="bar-val" x="'+cx.toFixed(1)+'" y="'+(cursor-5).toFixed(1)+'" text-anchor="middle">'+barLabel(r.total)+'</text>':'')+
          '<text class="ax" x="'+cx.toFixed(1)+'" y="'+(PLOT_B+14)+'" text-anchor="middle">Yr '+(i+1)+'</text></g>';
   });
   el('proj-svg').innerHTML=svg;
@@ -1313,7 +1385,7 @@ function showTip(i){
   });
   var tot=mk('div','tip-row tip-total'); tot.appendChild(mk('span','','Total')); tot.appendChild(mk('span','tip-val',money(r.total))); tip.appendChild(tot);
   tip.hidden=false;
-  var rect=svgEl.getBoundingClientRect(), k=rect.width/VB_W, slot=(PLOT_R-PLOT_L)/PROJECTION_YEARS;
+  var rect=svgEl.getBoundingClientRect(), k=rect.width/chartW, slot=slotWidth();
   var cx=(PLOT_L+i*slot+slot/2)*k, w=tip.offsetWidth;
   tip.style.left=Math.max(0,Math.min(cx-w/2,rect.width-w))+'px';
   tip.style.top=((PLOT_B+22)*k)+'px';   // below the axis labels: the column being read stays fully visible
@@ -1379,7 +1451,7 @@ function applyDensity(mode){
    Reset, Apply and first load all go through it so a control can never show a stale value. */
 function syncControls(){
   document.querySelectorAll('input[data-key]').forEach(function(r){ if(S[r.dataset.key]!==undefined) r.value=S[r.dataset.key]; });
-  INTERVAL_KEYS.forEach(function(k){ var b=el('ib-'+k); if(b) b.innerHTML=S[k]+' mo &#10227;'; });
+  INTERVAL_KEYS.forEach(syncBadge);
   ITEMS.forEach(function(it){
     if(it.kind!=='toggle') return;
     var sw=el('btn-'+it.id); if(!sw) return;
@@ -1468,7 +1540,7 @@ document.addEventListener('click', function(e){
   if(ib){
     var ikey=ib.dataset.ikey, list=INTERVALS_OF[ikey];
     S[ikey]=list[(list.indexOf(S[ikey])+1)%list.length];
-    ib.innerHTML=S[ikey]+' mo &#10227;';
+    syncBadge(ikey);
     update(); return;
   }
 
@@ -1520,6 +1592,19 @@ document.addEventListener('click', function(e){
   svgEl.addEventListener('focusin',function(e){ var i=slotOf(e); if(i>=0) showTip(i); });
   svgEl.addEventListener('focusout',hideTip);
   document.addEventListener('pointerdown',function(e){ if(!(e.target.closest&&e.target.closest('.proj-plot'))) hideTip(); });   // tap elsewhere closes it on touch screens
+})();
+
+
+// ── Sticky total ───────────────────────────────────────────────────────────
+function syncSticky(){ el('sticky').classList.toggle('show', el('gauge-svg').getBoundingClientRect().bottom<STICKY_AT_PX); }
+window.addEventListener('scroll',syncSticky,{passive:true});
+window.addEventListener('resize',syncSticky);
+
+// Redraw the chart when the space it has changes (rotation, window resize, density switch, panel reopened).
+(function watchChartWidth(){
+  function redraw(){ if(chartWidth()!==chartW){ hideTip(); renderProjection(); } }
+  if(window.ResizeObserver) new ResizeObserver(redraw).observe(el('proj-svg').parentNode);
+  else window.addEventListener('resize',redraw);
 })();
 
 
@@ -1625,11 +1710,13 @@ window.addEventListener('beforeprint', function(){
   var ws=document.querySelector('details.ws');
   if(ws && wsWasOpen===null){ wsWasOpen=ws.open; ws.open=true; }
   stampPrintDate();
+  printing=true; renderProjection();
 });
 window.addEventListener('afterprint', function(){
   var ws=document.querySelector('details.ws');
   if(ws && wsWasOpen!==null){ ws.open=wsWasOpen; }
   wsWasOpen=null;
+  printing=false; renderProjection();
 });
 // Button: window.print() inside an iframe prints only the frame (Ctrl+P prints the outer page,
 // and the PMR wrapper iframe would be clipped to one screenful), so this is the reliable path.
@@ -1646,6 +1733,7 @@ initPanels();
 initGauge();
 syncControls();
 update();
+syncSticky();   // a reload can restore a scrolled position
 </script>
 </body>
 </html>
