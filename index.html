@@ -43,7 +43,7 @@
   TO ADD A COLOR SCHEME:     add ONE entry to THEMES + ONE [data-theme] block in the CSS (default scheme's block stays first).
   TO ADD A COST CATEGORY:    add ONE entry to SECTIONS, then point ITEMS entries at it.
   TO ADD A WORKSHEET INPUT:  add ONE entry to WS_INPUTS and use it in suggestions().
-  TO CHANGE A WEAR ASSUMPTION: edit the named constant at the top of the data block (and the README table).
+  TO CHANGE A WEAR ASSUMPTION: edit the named constant at the top of the data block (and the README table); then see DEFAULT RIDER above ITEMS.
   SHARE LINKS: LEGACY_STATE_KEYS is frozen. Never reorder it; new settings ride in the named part.
 ==================================================================================
 -->
@@ -954,6 +954,10 @@ var SECTIONS=[
                out, none = set aside evenly
        meter   label of a wear meter in Ride your season     refill  $ per refill, where the dial is in dollars (sealant)
 
+   DEFAULT RIDER: the chain interval and the tire, pad-set, rotor and sealant defaults are what the Ride Worksheet suggests
+   for its own default inputs, so the page does not open disagreeing with itself. Change a WS_INPUTS default or a wear
+   constant and re-match them (the "Ride your season" panel says so on screen when they differ).
+
    SHARE LINKS: the first 25 state values travel in a FROZEN positional order (LEGACY_STATE_KEYS below) so every
    link already shared keeps working. Anything else (inflation, view, months-since-replaced, new items) rides
    in a named key:value part, so adding items never breaks old links. ================================== */
@@ -963,7 +967,7 @@ var ITEMS=[
   {sec:'susp',kind:'svc',id:'dropper',short:'Dropper',season:'start',label:'Dropper service',min:50,max:100,step:5,def:75,badge:'Annual',assumed:true,months:12,skip:'dropper'},
   {sec:'susp',kind:'svc',id:'pivotBearings',short:'Pivots',season:'wear',label:'Suspension pivot bearings',min:50,max:260,step:5,def:150,intKey:'pivotInt',defMonths:24,skip:'pivotBearings'},
 
-  {sec:'dt',kind:'svc',id:'chain',short:'Chain',season:'wear',meter:'Chain',label:'Chain',min:50,max:100,step:5,def:75,intKey:'chainInt',defMonths:24,intervals:[4,6,12,24,36],skip:'chain'},   // 4 / 6 mo = 3 / 2 chains a year, for heavy riders
+  {sec:'dt',kind:'svc',id:'chain',short:'Chain',season:'wear',meter:'Chain',label:'Chain',min:50,max:100,step:5,def:75,intKey:'chainInt',defMonths:12,intervals:[4,6,12,24,36],skip:'chain'},   // 4 / 6 mo = 3 / 2 chains a year, for heavy riders
   {sec:'dt',kind:'svc',id:'cassette',short:'Cassette',season:'wear',label:'Cassette',min:75,max:500,step:5,def:175,intKey:'cassetteInt',defMonths:24,skip:'cassette'},
   {sec:'dt',kind:'svc',id:'chainring',short:'Chainring',season:'wear',label:'Chainring',min:20,max:100,step:5,def:45,intKey:'chainringInt',defMonths:36,skip:'chainring'},
   {sec:'dt',kind:'toggle',id:'battery',short:'Battery',stateKey:'batteryOn',label:'Battery wear & tear',badge:'E-bike',annual:25,
@@ -974,10 +978,10 @@ var ITEMS=[
   {sec:'on',kind:'svc',id:'sealant',short:'Sealant',season:'wear',meter:'Sealant',refill:SEALANT_REFILL_COST,label:'Tubeless sealant',min:25,max:100,step:5,def:50,badge:'Annual',assumed:true,months:12,smooth:true,skip:'sealant'},
   {sec:'on',kind:'unit',id:'tires',short:'Tires',season:'wear',meter:'Next tire',label:'Tires',skip:'tires',
     cost:{id:'tireCost',label:'Tire — price each',min:50,max:110,step:5,def:75,badge:'Per tire'},
-    qty:{id:'tireQty',label:'Tires per year',min:1,max:7,step:1,def:2,unit:' tires',badge:'Qty'}},
+    qty:{id:'tireQty',label:'Tires per year',min:1,max:7,step:1,def:3,unit:' tires',badge:'Qty'}},
   {sec:'on',kind:'unit',id:'pads',short:'Brake pads',season:'wear',meter:'Brake pads',label:'Brake pads',skip:'pads',skipEgg:true,
     cost:{id:'padCost',label:'Brake pads — price per set',min:15,max:50,step:5,def:25,badge:'Per set'},
-    qty:{id:'padQty',label:'Pad sets per year',min:1,max:12,step:1,def:2,unit:' sets',badge:'Qty'}},
+    qty:{id:'padQty',label:'Pad sets per year',min:1,max:12,step:1,def:4,unit:' sets',badge:'Qty'}},
   {sec:'on',kind:'unit',id:'rotors',short:'Rotors',season:'wear',meter:'Next rotor',label:'Brake rotors',skip:'rotors',
     cost:{id:'rotorCost',label:'Brake rotor — price each',min:20,max:100,step:5,def:50,badge:'Per rotor'},
     qty:{id:'rotorQty',label:'Rotors per year',min:0,max:4,step:1,def:1,unit:' rotors',badge:'Qty'}},
