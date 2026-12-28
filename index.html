@@ -28,6 +28,7 @@
     ==== everything past "END OF DATA" is logic ====
     · lineItems() ............... THE yearly-cost calculation; totals, gauge and chart all read it
     · projection() .............. 5-year spend, cash timing vs annualized
+    · setAside() ................ monthly saving that is never behind at a year-end, plus what is overdue
     · build() / update() ........ page construction and display
     · renderProjection() ........ the chart, callout and table
     · share link, print, init
@@ -684,7 +685,7 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
   <div class="sections" id="sections"></div>
 
   <button class="reset-btn" id="btn-reset">Reset to defaults</button>
-  <p class="footnote">* Interval not specified in original spec &#8212; defaulted to annual (24 months for pivot bearings). Defaults reflect typical US retail pricing; adjust to your setup.</p>
+  <p class="footnote">* Assumed interval; check your component maker's service schedule. Defaults reflect typical US retail pricing; adjust to your setup.</p>
   <div class="credit" id="credit"></div>   <!-- filled by applyTheme() from THEMES[].credit -->
 
   <!-- Print-only footer (hidden on screen). QR is a STATIC inline SVG, so the file stays zero-dependency.
@@ -737,7 +738,7 @@ var SEALANT_REFILL_COST=25;    // $ per refill. Converts refills into the sealan
 var DEFAULT_PARK_RIDE_MI=10;   // ride length assumed for park days if the rider has no trail rides (safety net; XC rides/wk >= 1 today)
 
 /* ---------- other tuning constants ---------- */
-var INT=[12,24,36];            // replacement intervals (months) the badges cycle through
+var INT=[12,24,36];            // default replacement intervals (months) a badge cycles through; an ITEMS entry can override with `intervals`
 var GMIN=400, GMAX=2600;       // gauge scale in $/yr: the fill is empty at GMIN and full at GMAX
 var ZONES=[{f:0,t:.4,c:'#0E7490',name:'Budget'},{f:.4,t:.75,c:'#D97706',name:'Typical'},{f:.75,t:1,c:'#DC2626',name:'Premium'}];   // f/t = share of the dial; names feed the gauge's aria-label
 var PROJECTION_YEARS=5;        // length of the outlook chart. Changing it needs no other edit (axis, table and totals follow)
@@ -781,7 +782,7 @@ var THEME_STORAGE_KEY='pmrMaintenanceTheme';   // preference only: the tool work
    ============================================================================== */
 var SECTIONS=[
   {id:'susp',title:'Suspension & Pivots',legend:'Suspension',sub:'Click the pivot badge to cycle 12 / 24 / 36 mo',color:'#2a78d6',texture:'solid'},
-  {id:'dt',  title:'Drivetrain',legend:'Drivetrain',sub:'Click an interval badge to cycle 12 / 24 / 36 mo',color:'#eb6834',texture:'hatch'},
+  {id:'dt',  title:'Drivetrain',legend:'Drivetrain',sub:'Click an interval badge to change its schedule',color:'#eb6834',texture:'hatch'},
   {id:'on',  title:'Ongoing Consumables',legend:'Ongoing',sub:'',color:'#1baf7a',texture:'dots'},
   {id:'anc', title:'Ancillary',legend:'Ancillary',sub:'Tire plugs, quick links, UDH, etc.',color:'#6250d6',texture:'plain'}
 ];
@@ -794,7 +795,8 @@ var SECTIONS=[
    Fields common to all kinds:  sec (a SECTIONS id) · id (unique) · label · kind
    kind 'svc'   one cost that recurs every `months` (a service, a replacement part)
        min max step def   slider range ($) and default
-       months | intKey+defMonths   fixed interval, OR the state key of a clickable 12/24/36 badge and its default
+       months | intKey+defMonths   fixed interval, OR the state key of a clickable interval badge and its default
+       intervals  optional list of months for that badge (ascending); defaults to INT. Keep defMonths in the list
        badge  text on the plain badge (when the interval is fixed)       assumed  true adds "*" (interval is our assumption)
        smooth true = a yearly allowance, not a discrete purchase: the 5-year cash view spreads it evenly
               and it gets no "months since last replaced" input
@@ -812,7 +814,7 @@ var ITEMS=[
   {sec:'susp',kind:'svc',id:'dropper',label:'Dropper service',min:50,max:100,step:5,def:75,badge:'Annual',assumed:true,months:12,skip:'dropper'},
   {sec:'susp',kind:'svc',id:'pivotBearings',label:'Suspension pivot bearings',min:50,max:260,step:5,def:150,intKey:'pivotInt',defMonths:24,skip:'pivotBearings'},
 
-  {sec:'dt',kind:'svc',id:'chain',label:'Chain',min:50,max:100,step:5,def:75,intKey:'chainInt',defMonths:24,skip:'chain'},
+  {sec:'dt',kind:'svc',id:'chain',label:'Chain',min:50,max:100,step:5,def:75,intKey:'chainInt',defMonths:24,intervals:[4,6,12,24,36],skip:'chain'},   // 4 / 6 mo = 3 / 2 chains a year, for heavy riders
   {sec:'dt',kind:'svc',id:'cassette',label:'Cassette',min:75,max:500,step:5,def:175,intKey:'cassetteInt',defMonths:24,skip:'cassette'},
   {sec:'dt',kind:'svc',id:'chainring',label:'Chainring',min:20,max:100,step:5,def:45,intKey:'chainringInt',defMonths:36,skip:'chainring'},
   {sec:'dt',kind:'toggle',id:'battery',stateKey:'batteryOn',label:'Battery wear & tear',badge:'E-bike',annual:25,
@@ -877,7 +879,8 @@ var ROCKER_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" v
 var D={batteryOn:false,inflation:DEFAULT_INFLATION,cashView:1};   // defaults, one per state key
 var LIMITS={};                    // [min,max,step] per slider key. The single source for slider ranges AND the clamp on shared / applied values
 var SKIPMAP={};                   // skip group -> the slider ids that dim together
-var INTERVAL_KEYS=[];             // state keys of the 12/24/36 badges
+var INTERVAL_KEYS=[];             // state keys of the interval badges
+var INTERVALS_OF={};              // state key -> the months that badge accepts
 var AGED_ITEMS=[];                // items that get a "months since last replaced" input
 var SECTION_IDS=SECTIONS.map(function(s){ return s.id; });
 (function deriveTables(){
@@ -886,7 +889,7 @@ var SECTION_IDS=SECTIONS.map(function(s){ return s.id; });
     var group=[];
     if(it.kind==='svc'){
       addLimit(it.id,it); group.push(it.id);
-      if(it.intKey){ INTERVAL_KEYS.push(it.intKey); D[it.intKey]=it.defMonths; }
+      if(it.intKey){ INTERVAL_KEYS.push(it.intKey); INTERVALS_OF[it.intKey]=it.intervals||INT; D[it.intKey]=it.defMonths; }
       if(!it.smooth){ AGED_ITEMS.push(it); LIMITS['age_'+it.id]=[0,MAX_AGE_MONTHS,1]; D['age_'+it.id]=0; }
     } else if(it.kind==='unit'){
       addLimit(it.cost.id,it.cost); addLimit(it.qty.id,it.qty); group.push(it.cost.id,it.qty.id);
@@ -909,8 +912,8 @@ function clampKey(k,v){
   var snapped=L[0]+Math.round((v-L[0])/L[2])*L[2];   // snap to the slider's step so 52 becomes 50, not a value the thumb can't show
   return Math.min(L[1],Math.max(L[0],snapped));
 }
-function nearestInterval(months){
-  return INT.reduce(function(best,m){ return Math.abs(m-months)<Math.abs(best-months)?m:best; }, INT[0]);
+function nearestInterval(months,list){
+  return list.reduce(function(best,m){ return Math.abs(m-months)<Math.abs(best-months)?m:best; }, list[0]);
 }
 function monthsOf(it){ return it.intKey?S[it.intKey]:it.months; }
 function isSkipped(it){ return !!(it.skip && SKIP[it.skip]); }
@@ -1025,7 +1028,8 @@ function sectionTotals(lines){
             36-month chainring only in year 3. Smooth items (consumables, allowances) are spread evenly.
    Year 1 is at today's prices; year n is multiplied by (1+inflation)^(n-1).
    Timing: first purchase is at (interval - age) months from today; a part already past its interval is replaced
-   now (month 0). A purchase at month m belongs to year ceil(m/12), so month 12 closes year 1. */
+   now, counted as month 1. A purchase at month m belongs to year ceil(m/12), so month 12 closes year 1. Do not
+   use month 0 for overdue parts: the next one would then land on month 12 and year 1 would be billed twice. */
 function projection(){
   var HORIZON_MONTHS=PROJECTION_YEARS*12;
   var infl=S.inflation/100, lines=lineItems();
@@ -1040,15 +1044,29 @@ function projection(){
       if(l.smooth) cash[y-1][l.sec]+=l.annual*factor(y);
     }
     if(!l.smooth && l.months>0){
-      var first=l.age>=l.months?0:l.months-l.age;
+      var first=l.age>=l.months?1:l.months-l.age;
       for(var m=first;m<=HORIZON_MONTHS;m+=l.months){
-        var year=Math.max(1,Math.ceil(m/12));
+        var year=Math.ceil(m/12);
         cash[year-1][l.sec]+=l.cost*factor(year);
       }
     }
   });
   [ann,cash].forEach(function(rows){ rows.forEach(function(r){ SECTION_IDS.forEach(function(id){ r.total+=r[id]; }); }); });
   return {ann:ann,cash:cash};
+}
+
+
+/* setAside(): what to save per month so the cash view is never behind at any year-end. The 5-year average is not
+   enough: an early or lumpy year can outrun it. Parts already overdue are due today, so they are reported separately
+   (today's prices) and left out of the monthly figure. Checked at year-ends only, the same grain as the chart. */
+function setAside(cashRows){
+  var dueNow=0, spent=0, perMonth=0;
+  lineItems().forEach(function(l){ if(!l.smooth && l.age>=l.months) dueNow+=l.cost; });
+  cashRows.forEach(function(r,i){
+    spent+=r.total;
+    perMonth=Math.max(perMonth,(spent-dueNow)/(12*(i+1)));
+  });
+  return {dueNow:dueNow, perMonth:Math.ceil(perMonth-1e-9)};   // round UP: rounding down would leave it short
 }
 
 
@@ -1259,10 +1277,12 @@ function renderProjection(){
   var aged=AGED_ITEMS.some(function(it){ return !isSkipped(it) && S['age_'+it.id]>0; });
   setText('proj-assume',(S.cashView?'Cash timing':'Annualized')+' · '+S.inflation+'%/yr price inflation · '+(aged?"uses your 'months since last replaced' inputs":'every part assumed new today'));
   var peakI=0; rows.forEach(function(r,i){ if(r.total>rows[peakI].total) peakI=i; });
-  var avgMo=total/(PROJECTION_YEARS*12);
+  var avgMo=total/(PROJECTION_YEARS*12), save=setAside(proj.cash);
   var cashTotal=sumOf(proj.cash), annTotal=sumOf(proj.ann);
   var callout=S.cashView
-    ? 'Peak: <strong>Year '+(peakI+1)+'</strong> at <strong>'+money(rows[peakI].total)+'</strong>. Setting aside <strong>'+money(avgMo)+'/mo</strong> (the '+PROJECTION_YEARS+'-year average) covers the lumpy years. '
+    ? 'Peak: <strong>Year '+(peakI+1)+'</strong> at <strong>'+money(rows[peakI].total)+'</strong>. '+
+      (save.dueNow>0?'Overdue now: <strong>'+money(save.dueNow)+'</strong>. Beyond that, setting':'Setting')+
+      ' aside <strong>'+money(save.perMonth)+'/mo</strong> keeps you covered at every year-end. '
     : 'Run-rate view: every year carries each part\'s yearly share, so replacement timing is smoothed out. Average <strong>'+money(avgMo)+'/mo</strong>. ';
   callout+=Math.abs(cashTotal-annTotal)>=1
     ? PROJECTION_YEARS+'-year total: <strong>'+money(cashTotal)+'</strong> cash timing vs <strong>'+money(annTotal)+'</strong> annualized.'
@@ -1419,7 +1439,7 @@ function applyWorksheet(){
   // All five worksheet results land on a dial. Each is clamped to its slider's range (see LIMITS).
   var sg=lastSuggestions||suggestions();
   WS_RESULTS.forEach(function(r){
-    if(r.intKey) S[r.intKey]=nearestInterval(12/sg[r.id]);                  // chains/yr -> replacement interval in months
+    if(r.intKey) S[r.intKey]=nearestInterval(12/sg[r.id],INTERVALS_OF[r.intKey]);   // chains/yr -> replacement interval in months
     else S[r.key]=clampKey(r.key,sg[r.id]*(r.perUnit||1));                   // refills -> dollars, etc.
     if(r.skip && SKIP[r.skip]) SKIP[r.skip]=false;                           // a skipped item would zero the freshly applied number
   });
@@ -1446,8 +1466,8 @@ document.addEventListener('click', function(e){
   // Interval badges
   var ib=c('[data-ikey]');
   if(ib){
-    var ikey=ib.dataset.ikey;
-    S[ikey]=INT[(INT.indexOf(S[ikey])+1)%INT.length];
+    var ikey=ib.dataset.ikey, list=INTERVALS_OF[ikey];
+    S[ikey]=list[(list.indexOf(S[ikey])+1)%list.length];
     ib.innerHTML=S[ikey]+' mo &#10227;';
     update(); return;
   }
@@ -1553,7 +1573,7 @@ function loadFromURL(){
     if(vals[i]===undefined || vals[i]==='') return;
     var n=Number(vals[i]);
     if(!isFinite(n)) return;                                  // junk like "abc" -> keep the default instead of $NaN
-    if(INTERVAL_KEYS.indexOf(k)>=0){ if(INT.indexOf(n)>=0) S[k]=n; }   // interval badges accept only 12 / 24 / 36
+    if(INTERVAL_KEYS.indexOf(k)>=0){ if(INTERVALS_OF[k].indexOf(n)>=0) S[k]=n; }   // interval badges accept only their own list
     else S[k]=clampKey(k,n);                                  // dials are clamped + snapped to their slider
   });
   if(parts[1]==='1') S.batteryOn=true;
