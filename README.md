@@ -52,20 +52,22 @@ All costs are in USD. Ranges reflect the realistic spread across budget and prem
 | Rear suspension service | $130–$200 | $150 | Annual* |
 | Dropper service | $50–$100 | $75 | Annual* |
 | Pivot bearings | $50–$260 | $150 | 24 months (adjustable) |
-| Chain | $50–$100 | $75 | 24 months |
+| Chain | $50–$100 | $75 | 12 months |
 | Cassette | $75–$500 | $175 | 24 months |
 | Chainring | $20–$100 | $45 | 36 months |
 | Battery wear & tear | $25/yr | off | Annual (toggle) |
 | Chain lube or wax | $30–$100 | $50 | Annual |
 | Tubeless sealant | $25–$100 | $50 | Annual* |
-| Tire (each) | $50–$110 | $75 | Per unit |
-| Brake pads (per set) | $15–$50 | $25 | Per unit |
-| Brake rotor (each) | $20–$100 | $50 | Per unit |
+| Tire (each) | $50–$110 | $75 | Per unit, 3 a year |
+| Brake pads (per set) | $15–$50 | $25 | Per unit, 4 sets a year |
+| Brake rotor (each) | $20–$100 | $50 | Per unit, 1 a year |
 | Ancillary | $10–$500 | $50 | Annual* |
 
 *Interval assumed. See note in the tool footer.
 
-**Default grand total at baseline settings: $975/yr (~$81/mo)**
+**Default grand total at baseline settings: $1,138/yr (~$95/mo)**
+
+The default dials match the default rider in the Ride Worksheet below (chain interval, tires, pad sets, rotors, sealant). If you change a worksheet default or a wear constant, re-match them in `ITEMS`.
 
 ---
 
@@ -134,7 +136,7 @@ Only page chrome changes. Cards, controls and every chart / gauge color are the 
 The headline number is **annualized**: a $175 cassette on a 24-month interval counts as $87.50 a year. Real cash is lumpier, so the chart shows both views of the next five years:
 
 - **Calendar**: the cash-timing view as a table, one row per part bought outright (a boxed figure is a purchase) plus the costs spread through the year (underlined). Tap a year to see what comes due. It reads the same `projection()` as the bars, so the year totals always match. Screen only: paper prints the bar chart
-- **Cash timing** (default): a part is bought when its interval ends. With every part new today, a 24-month chain and cassette land in years 2 and 4, a 36-month chainring in year 3, and annual services every year. Consumables, tires/pads/rotors and the battery reserve are spread evenly. The callout names the peak year and the monthly set-aside: the smallest level amount that is never behind at any year-end, rounded up (the maximum over years *n* of cumulative spend ÷ 12*n*). Anything already overdue is listed separately as "Overdue now" and left out of the monthly figure.
+- **Cash timing** (default): a part is bought when its interval ends. With every part new today, a 24-month cassette lands in years 2 and 4, a 36-month chainring in year 3, and annual items (services, the chain) every year. Consumables, tires/pads/rotors and the battery reserve are spread evenly. The callout names the peak year and the monthly set-aside: the smallest level amount that is never behind at any year-end, rounded up (the maximum over years *n* of cumulative spend ÷ 12*n*). Anything already overdue is listed separately as "Overdue now" and left out of the monthly figure.
 - **Annualized**: every year carries each part's yearly share (a flat run-rate).
 - **Inflation**: 0–7% per year (default 3%). Year 1 is at today's prices; year *n* is multiplied by (1 + rate)^(n−1).
 - **Advanced: months since last replaced** (inside the card): per-part ages from 0–36 months. The first purchase is then due at *interval − age* months; a part already past its interval is replaced now (counted once, in year 1). Default is 0 (new today).
@@ -165,7 +167,7 @@ One season is one year of the dials laid over `WEEKS_PER_SEASON` (30) weeks, so 
 
 ## Per-ride receipt
 
-Yearly cost ÷ rides per year, line by line. Rides = (XC + enduro rides/week) × 30 + park days, from the Ride Worksheet (155 at the defaults, so $975 is $6.29 a ride). The cents are rounded so the lines add up to the per-ride total. The image is drawn in the browser on a canvas; nothing is uploaded.
+Yearly cost ÷ rides per year, line by line. Rides = (XC + enduro rides/week) × 30 + park days, from the Ride Worksheet (155 at the defaults, so $1,138 is $7.34 a ride). The cents are rounded so the lines add up to the per-ride total. The image is drawn in the browser on a canvas; nothing is uploaded.
 
 ---
 
