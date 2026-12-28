@@ -14,7 +14,7 @@ Live: [postmillennium-mtb.github.io/maintenance-mtb](https://postmillennium-mtb.
 - **Cost dials** for every major service category — suspension, drivetrain, consumables, and ancillary
 - **Clickable interval badges** on chain, cassette, chainring and pivot bearings to cycle between 12 / 24 / 36 month replacement schedules (the chain also offers 4 and 6 months)
 - **Annualized math** — every line item is converted to a per-year cost regardless of its service interval, so the grand total is always apples-to-apples
-- **Semicircle gauge** showing Budget / Typical / Premium zones at a glance, with the yearly and monthly totals inside the dial
+- **Semicircle gauge** showing Budget / Typical / Premium zones at a glance, with a tick and dollar value at each zone edge ($1,280 and $2,050, derived from `ZONES`, `GMIN` and `GMAX`), with the yearly and monthly totals inside the dial
 - **"Where it goes" breakdown bar** showing the proportion of spend across four categories
 - **5-year outlook** — a stacked-bar chart of projected spend per year, with a **Cash timing / Annualized** toggle and a 0–7% inflation dropdown (details below)
 - **Ride Worksheet** — a collapsible section with its own **Reset worksheet to defaults** button (it leaves the cost dials alone), where you enter your riding volume (XC rides/week, miles/ride, enduro rides, and bike park days, which can be 0) and the tool suggests how many tires, brake pad sets, rotors, chains per year, and sealant refills you're likely to burn through per year
