@@ -157,7 +157,7 @@ One season is one year of the dials laid over `WEEKS_PER_SEASON` (30) weeks, so 
 - `wear`: a part is bought each time it wears out, at the dial's quantity or interval (4 pad sets = one every 7.5 weeks; sealant is one refill per `SEALANT_REFILL_COST`)
 - everything else, and anything replaced less than once a season, is set aside evenly
 
-**Wear meters** follow the same dial quantities. If they differ from what the Ride Worksheet suggests, the panel says so and offers to set the dials (skipped items stay skipped).
+**Wear meters** follow the same dial quantities; the chain meter also starts from its age under *Advanced: months since last replaced*. If they differ from what the Ride Worksheet suggests, the panel says so and offers to set the dials (skipped items stay skipped).
 
 **Suspension service clocks** are information only and do not change the money. Ride hours are worksheet mi-equivalent miles ÷ average speed (`SPEED_INPUT`, default 8 mph, our assumption; adjustable and carried in the share link). At the defaults that is about 215 hours a season. The intervals in `SERVICE_CLOCKS` come from the [SRAM / RockShox service interval chart](https://www.sram.com/globalassets/document-hierarchy/service-manuals/sramrockshox-service-interval-counter-mat.pdf) (GEN.0000000005593 Rev H): 50 hours for fork lower legs and the rear air can (100 hours on newer Super Deluxe and Vivid air cans), 200 hours for damper and spring on current forks and Deluxe / Super Deluxe shocks. These are maker's maximums; Fox publishes a different schedule.
 

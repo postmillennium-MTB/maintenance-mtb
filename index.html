@@ -423,7 +423,7 @@ details.proj-table th[scope="row"]{text-align:left;color:#71717A}
 .proj-cal table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.72rem}
 .proj-cal th,.proj-cal td{border-bottom:1px solid #F4F4F5;height:1.75rem;padding:0;text-align:center;vertical-align:middle}
 .proj-cal .cal-part{width:29%}
-.proj-cal th[scope="row"]{text-align:left;font-weight:500;color:#3F3F46;white-space:nowrap;overflow:hidden}
+.proj-cal th[scope="row"]{text-align:left;font-weight:500;color:#3F3F46;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cal-dot{display:inline-block;width:8px;height:8px;border-radius:999px;margin-right:.25rem;background:var(--cat)}
 .cal-yr{width:100%;min-height:36px;border:0;background:none;font:700 .68rem 'JetBrains Mono',monospace;color:#52525B;cursor:pointer}
 .proj-cal .sel{background:#E0F2FE}
@@ -444,7 +444,7 @@ details.proj-table th[scope="row"]{text-align:left;color:#71717A}
 .sn-num small{font-size:.75rem;font-weight:500;color:#71717A}
 .sn-play{flex-shrink:0;min-height:44px;min-width:7rem;border:1px solid #0E7490;background:#fff;color:#0E7490;border-radius:.6rem;font:600 .8rem 'Space Grotesk',system-ui,sans-serif;cursor:pointer}
 .sn-play:hover{background:#E0F2FE}
-#season-svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y;cursor:ew-resize;-webkit-user-select:none;user-select:none}
+#season-svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y pinch-zoom;cursor:ew-resize;-webkit-user-select:none;user-select:none}
 #season-svg .grid{stroke:#E4E4E7;stroke-width:1}
 #season-svg .base{stroke:#A1A1AA;stroke-width:1}
 #season-svg text{font-family:'JetBrains Mono',monospace;font-size:11px;fill:#71717A}
@@ -775,7 +775,7 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
   <div class="card season-card" id="season-card" data-panel="season">
     <div class="section-head"><h2 class="section-title">Ride your season</h2><span class="section-total" id="season-total"></span></div>
     <div class="panel-body">
-      <p class="section-sub">Drag through the season: spend climbs and parts wear, using your dials and your Ride Worksheet miles.</p>
+      <p class="section-sub">Drag through the season. Spend and part wear follow your dials; suspension hours follow your Ride Worksheet miles.</p>
       <div class="sn-top">
         <div><p class="sn-lab" id="season-lab"></p><p class="sn-num" id="season-num"></p></div>
         <button type="button" class="sn-play" id="season-play">Play season</button>
@@ -879,6 +879,7 @@ var VIEW_ANNUAL=0, VIEW_CASH=1, VIEW_CALENDAR=2;   // 5-year outlook views; the 
 /* ---------- Ride your season ---------- */
 var SEASON_START_WEEK=12;      // where the week slider sits on first load
 var SEASON_PLAY_MS=220;        // Play: milliseconds per week
+var SEASON_DRAG_PX=8;          // a finger must travel this far, more sideways than down, before it drags the week
 var FONT_WAIT_MS=1200;         // longest the receipt image waits for its web font before drawing with a system one
 var SPEED_INPUT={id:'rideSpeed',label:'Average riding speed',min:4,max:15,step:1,def:8,unit:' mph'};   // our assumption; turns worksheet miles into ride hours
 /* Hour-based service clocks. Source: SRAM / RockShox "Service Intervals" chart (GEN.0000000005593 Rev H): fork lower legs and
@@ -965,7 +966,7 @@ var ITEMS=[
   {sec:'dt',kind:'svc',id:'chain',short:'Chain',season:'wear',meter:'Chain',label:'Chain',min:50,max:100,step:5,def:75,intKey:'chainInt',defMonths:24,intervals:[4,6,12,24,36],skip:'chain'},   // 4 / 6 mo = 3 / 2 chains a year, for heavy riders
   {sec:'dt',kind:'svc',id:'cassette',short:'Cassette',season:'wear',label:'Cassette',min:75,max:500,step:5,def:175,intKey:'cassetteInt',defMonths:24,skip:'cassette'},
   {sec:'dt',kind:'svc',id:'chainring',short:'Chainring',season:'wear',label:'Chainring',min:20,max:100,step:5,def:45,intKey:'chainringInt',defMonths:36,skip:'chainring'},
-  {sec:'dt',kind:'toggle',id:'battery',short:'Battery reserve',stateKey:'batteryOn',label:'Battery wear & tear',badge:'E-bike',annual:25,
+  {sec:'dt',kind:'toggle',id:'battery',short:'Battery',stateKey:'batteryOn',label:'Battery wear & tear',badge:'E-bike',annual:25,
     desc:'Turn on if you ride an e-MTB or have batteries on your rig. Adds a <span class="toggle-amt">$25/yr</span> reserve toward eventual battery replacement &#8212; capacity fades with charge cycles.',
     egg:"Remember, it's a battery-powered derailleur, not an electric drivetrain."},
 
@@ -1240,6 +1241,9 @@ function setAside(cashRows){
 function el(id){ return document.getElementById(id); }
 function setText(id,v){ var e=el(id); if(e) e.textContent=v; }
 function setHTML(id,v){ var e=el(id); if(e) e.innerHTML=v; }
+/* For blocks that hold buttons but are redrawn on every Play tick, slider move or resize: rewrite only on a real change,
+   so a press or keyboard focus is not lost to an identical rebuild. */
+function swapHTML(id,v){ var e=el(id); if(e && e.drawn!==v){ e.drawn=v; e.innerHTML=v; } }
 
 /* A value with its unit: "$75", "2 tires", "1 tire". Plural units in the registries end in "s", which is dropped for exactly 1. */
 function withUnit(v,unit){
@@ -1592,12 +1596,12 @@ function renderCalendar(proj){
 
   var due=rows.map(function(r,ri){ return !r.spread && shown[sel][ri]>0 ? r.name.toLowerCase()+(r.buys[sel]>1?' (\u00d7'+r.buys[sel]+')':'') : null; }).filter(Boolean);
   var spread=sum(rows.map(function(r,ri){ return r.spread?shown[sel][ri]:0; }));
-  var read='<strong>Year '+(sel+1)+', '+money(totals[sel])+':</strong> '+
-    (due.length?joinWords(due)+(due.length===1?' comes due':' come due'):'no single purchases')+
-    (spread>0?', plus '+money(spread)+' spread through the year.':'.');
+  var read='<strong>Year '+(sel+1)+', '+money(totals[sel])+'.</strong> '+
+    (due.length?'Due: '+joinWords(due)+(spread>0?', plus '+money(spread)+' spread through the year.':'.')
+               :'No single purchases'+(spread>0?'; '+money(spread)+' is spread through the year.':'.'));
 
-  el('proj-cal').innerHTML='<table><caption class="sr-only">Replacement calendar: what is paid for in each year</caption>'+head+body+foot+'</table>'+
-    '<p class="cal-read" id="cal-read">'+read+'</p><p class="cal-key">Boxes are single purchases. Underlined figures are spread through the year.</p>';
+  swapHTML('proj-cal','<table><caption class="sr-only">Replacement calendar: what is paid for in each year</caption>'+head+body+foot+'</table>'+
+    '<p class="cal-read" id="cal-read">'+read+'</p><p class="cal-key">Boxes are single purchases. Underlined figures are spread through the year.</p>');
 }
 
 
@@ -1605,6 +1609,7 @@ function renderCalendar(proj){
 /* One season = one year of the dials, laid over WEEKS_PER_SEASON weeks, so week 30 always equals the headline.
    Wear meters follow the dial quantities and intervals; service clocks follow ride hours (worksheet miles / speed). */
 var SN_H=150, SN_L=40, SN_R=8, SN_T=10, SN_B=122;
+var SN_MARK_GAP=10;   // closest two service-due triangles may sit, px; any tighter and the count is written out instead
 var seasonW=320, seasonWeek=SEASON_START_WEEK, seasonTimer=null;
 function perSeason(it){   // how many times this part is replaced (or refilled) in a season, at the current dials
   if(it.kind==='unit') return S[it.qty.id];
@@ -1662,13 +1667,10 @@ function renderSeason(){
   stops.forEach(function(k){ d+='L'+X(k)+' '+Y(spentBy(plan,k,true))+'L'+X(k)+' '+Y(spentBy(plan,k)); });
   svg+='<path d="'+d+'L'+X(WEEKS_PER_SEASON)+' '+Y(0)+'Z" fill="#E0F2FE"/><path d="'+d+'" fill="none" stroke="#0E7490" stroke-width="2" stroke-linejoin="round"/>';
 
-  var marked=SERVICE_CLOCKS.filter(function(c){ return c.mark && !c.skips.every(function(k){ return SKIP[k]; }); })[0], marks=0;
-  if(marked && hours>0){
-    for(var n=1;n<=WEEKS_PER_SEASON;n++){
-      var at=n*marked.hours/hours*WEEKS_PER_SEASON; if(at>WEEKS_PER_SEASON+1e-9) break;
-      svg+='<path d="M'+X(at)+' '+(SN_B+2)+'l-4 7h8z" fill="#B42318"/>'; marks++;
-    }
-  }
+  var marked=SERVICE_CLOCKS.filter(function(c){ return c.mark && !c.skips.every(function(k){ return SKIP[k]; }); })[0];
+  var due=marked?hours/marked.hours:0;   // services due per season
+  var crowded=due*SN_MARK_GAP>seasonW-SN_L-SN_R;
+  if(!crowded) for(var n=1;n<=due+1e-9;n++) svg+='<path d="M'+X(n/due*WEEKS_PER_SEASON)+' '+(SN_B+2)+'l-4 7h8z" fill="#B42318"/>';
   [0,1,2,3].forEach(function(i){
     var k=Math.round(i*WEEKS_PER_SEASON/3);
     svg+='<text x="'+X(k)+'" y="'+(SN_B+23)+'" text-anchor="'+(i===0?'start':i===3?'end':'middle')+'">wk '+k+'</text>';
@@ -1686,7 +1688,9 @@ function renderSeason(){
   setHTML('season-num',money(spent)+' <small>of '+money(plan.total)+'</small>');
   var slider=el('season-week'); slider.value=w;
   slider.setAttribute('aria-valuetext','week '+w+' of '+WEEKS_PER_SEASON+', '+money(spent));
-  setHTML('season-key',(marks?'&#9650; '+esc(marked.label.toLowerCase())+' due, by the maker&#8217;s hours. ':'')+
+  var dueKey=due<1?'':crowded?esc(marked.label)+': due '+Math.floor(due)+' times a season, by the maker&#8217;s hours. '
+                            :'&#9650; '+esc(marked.label.toLowerCase())+' due, by the maker&#8217;s hours. ';
+  setHTML('season-key',dueKey+
     miles.toLocaleString('en-US')+' mi-equiv at '+S[SPEED_INPUT.id]+' mph is about '+Math.round(hours)+' ride hours a season.');
   showValue(SPEED_INPUT.id,SPEED_INPUT.unit,S[SPEED_INPUT.id]);
 
@@ -1701,7 +1705,9 @@ function renderSeason(){
     if(isSkipped(it)){ meters.push(meterHTML(it.meter,0,'skipped')); return; }
     var per=perSeason(it);
     if(per<=0){ meters.push(meterHTML(it.meter,1,'none planned')); return; }
-    var used=w*per/WEEKS_PER_SEASON, swaps=Math.floor(used+1e-9), left=Math.min(1,Math.max(0,1-(used-swaps)));
+    // Share of its life already gone ("months since last replaced"); 1 = overdue, so replaced before week 1, as in projection()
+    var gone=(it.kind==='svc' && !it.smooth)?Math.min(1,(S['age_'+it.id]||0)/monthsOf(it)):0;
+    var used=gone+w*per/WEEKS_PER_SEASON, swaps=Math.floor(used+1e-9), left=Math.min(1,Math.max(0,1-(used-swaps)));
     meters.push(meterHTML(it.meter,left,Math.round(left*100)+'% left'+(swaps?' \u00b7 replaced '+swaps+'\u00d7':'')));
   });
   setHTML('season-meters',meters.join(''));
@@ -1714,10 +1720,8 @@ function renderSeason(){
     var want=r.intKey?nearestInterval(12/sg[r.id],INTERVALS_OF[r.intKey]):clampKey(r.key,sg[r.id]*(r.perUnit||1));
     if(want!==S[key]) differs.push(r.say.replace('{v}',want).replace(/^1 (.*)s$/,'1 $1'));
   });
-  var box=el('season-apply');
-  if(!differs.length) box.textContent='';
-  else box.innerHTML='Your riding suggests '+esc(joinWords(differs))+'. The dials say otherwise.'+
-    '<button type="button" class="ws-apply" id="btn-apply-season">Set the dials from my riding</button>';
+  swapHTML('season-apply',differs.length?'Your riding suggests '+esc(joinWords(differs))+'. The dials say otherwise.'+
+    '<button type="button" class="ws-apply" id="btn-apply-season">Set the dials from my riding</button>':'');
 }
 function stopSeason(){ clearInterval(seasonTimer); seasonTimer=null; setText('season-play','Play season'); }
 function playSeason(){
@@ -1739,7 +1743,17 @@ function playSeason(){
     renderSeason();
   }
   plot.addEventListener('click',scrub);   // a tap, not the start of a page scroll
-  plot.addEventListener('pointermove',function(e){ if(e.buttons) scrub(e); });
+  var press=null;   // where the current press began, and whether it has become a drag
+  plot.addEventListener('pointerdown',function(e){ press={x:e.clientX,y:e.clientY,drag:e.pointerType==='mouse'}; });
+  plot.addEventListener('pointermove',function(e){
+    if(!e.buttons || !press) return;
+    if(!press.drag){   // touch / pen: a page scroll sends a few moves here before the browser takes the gesture over
+      var dx=Math.abs(e.clientX-press.x);
+      if(dx<SEASON_DRAG_PX || dx<=Math.abs(e.clientY-press.y)) return;
+      press.drag=true;
+    }
+    scrub(e);
+  });
   el('season-week').addEventListener('input',function(){ stopSeason(); seasonWeek=Number(this.value); renderSeason(); });
   function redraw(){ if(seasonWidth()!==seasonW) renderSeason(); }
   if(window.ResizeObserver) new ResizeObserver(redraw).observe(plot.parentNode);
@@ -2107,7 +2121,7 @@ function saveImage(){
   a.href=url; a.download=shareImage.name;
   el('share-sheet').appendChild(a); a.click(); a.remove();
   setTimeout(function(){ URL.revokeObjectURL(url); },1000);
-  setText('sheet-status','Image saved.');
+  setText('sheet-status','Download started. If nothing saves, screenshot the receipt.');   // a sandboxed embed blocks it silently
 }
 function copyLink(){
   var url=buildShareURL();
@@ -2122,6 +2136,8 @@ function copyLink(){
     prompt('Copy this link:',url);
   }
 }
+var pressedBackdrop=false;   // a drag that starts on the receipt and ends outside also "clicks" the dialog
+document.addEventListener('pointerdown',function(e){ pressedBackdrop=e.target===el('share-sheet'); });
 document.addEventListener('click', function(e){
   var c=e.target.closest?e.target.closest.bind(e.target):function(){ return null; };
   var sheet=el('share-sheet');
@@ -2129,7 +2145,7 @@ document.addEventListener('click', function(e){
     if(!sheet.showModal){ copyLink(); return; }   // a browser with no <dialog>: copy the link, as before
     renderReceipt(); setText('sheet-status',''); sheet.showModal(); prepareShareImage(); return;
   }
-  if(e.target===sheet || c('#sheet-close')){ sheet.close(); return; }   // a click on the dialog itself is a click on the backdrop
+  if((e.target===sheet && pressedBackdrop) || c('#sheet-close')){ sheet.close(); return; }   // a click on the dialog itself is a click on the backdrop
   if(c('#sheet-copy')){ copyLink(); return; }
   if(c('#sheet-image') && shareImage){
     if(!canShareImage()){ saveImage(); return; }
