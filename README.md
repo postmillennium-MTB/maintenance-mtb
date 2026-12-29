@@ -259,3 +259,9 @@ This calculator is one of a growing set of interactive MTB tools built for rider
 
 *Built by Jon @ Post Millennium Renaissance MTB — Castle Rock, Colorado*
 *Writing at [Pinkbike](https://www.pinkbike.com) · Advocacy for Philip S. Miller Park & Ridgeline Open Space*
+
+## License
+
+© 2026 Post Millennium Renaissance. All rights reserved. Patent documents and third-party images are not covered.
+
+Code, data, studies and images by others stay with their owners, under their own licenses. See [LICENSE](LICENSE).
