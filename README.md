@@ -215,7 +215,7 @@ One season is one year of the dials laid over `WEEKS_PER_SEASON` (30) weeks, so 
 
 ## Per-ride receipt
 
-Yearly cost ÷ rides per year, line by line. Rides = (XC + enduro rides/week) × 30 + park days, from the Ride Worksheet (155 at the defaults, so $1,168 is $7.54 a ride). The cents are rounded so the lines add up to the per-ride total. The image is drawn in the browser on a canvas; nothing is uploaded.
+Yearly cost ÷ rides per year, line by line. Rides = (XC + enduro rides/week) × 30 + park days, from the Ride Worksheet (155 at the defaults, so $1,168 is $7.53 a ride). The cents are rounded so the lines add up to the per-ride total. The image is drawn in the browser on a canvas; nothing is uploaded.
 
 ---
 
