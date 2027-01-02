@@ -76,7 +76,7 @@ document.documentElement.setAttribute('data-density',d);
 <meta property="og:type" content="website">
 <meta property="og:title" content="MTB Annual Maintenance Cost — Post Millennium Renaissance">
 <meta property="og:description" content="Estimate your annual mountain bike maintenance cost by service item, project 5 years of spending, and size replacements from how you actually ride.">
-<meta property="og:url" content="https://postmillennium-mtb.github.io/maintenance-mtb/">
+<meta property="og:url" content="https://www.postmillenniumrenaissance.com/maintenance/">
 <meta property="og:image" content="https://postmillennium-mtb.github.io/maintenance-mtb/apple-touch-icon.png">
 <meta name="twitter:card" content="summary">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -928,10 +928,11 @@ var SEASON_NOTE_CLOCKS='The service clocks use RockShox\u2019s published interva
    rear air can 50 h (Deluxe, 2017-2026 Super Deluxe; newer Super Deluxe and Vivid air cans go 100 h); damper and spring 200 h
    on current forks and Deluxe / Super Deluxe shocks. Dropper: 50 h lower-post service on Reverb A1-B1 and on shop menus
    (Reverb AXS B1 goes 300 h). Maker's maximums, not measurements. `skips` = skip groups that, all
-   skipped, mark the clock as skipped. `mark` = show its due weeks under the season chart. */
+   skipped, mark the clock as skipped. `mark` = show its due weeks under the season chart. `solo` = the name to use
+   when only one of the two skip groups is left, in the order of `skips`. */
 var SERVICE_CLOCKS=[
-  {label:'Fork lowers + shock air can',hours:SERVICE_MINOR_H,skips:['frontSusp','rearSusp'],mark:true},
-  {label:'Fork + shock dampers',hours:SERVICE_MAJOR_H,skips:['frontSusp','rearSusp']},
+  {label:'Fork lowers + shock air can',solo:['Fork lowers','Shock air can'],hours:SERVICE_MINOR_H,skips:['frontSusp','rearSusp'],mark:true},
+  {label:'Fork + shock dampers',solo:['Fork damper','Shock damper'],hours:SERVICE_MAJOR_H,skips:['frontSusp','rearSusp']},
   {label:'Dropper post',hours:SERVICE_MINOR_H,skips:['dropper']}
 ];
 
@@ -1556,7 +1557,9 @@ function renderSchedule(){
       var times=i?n.full:n.basic;
       el('item-'+b.id).hidden=!on;
       showValue(b.id,'$',S[b.id]);
-      setText('s-'+b.id,'\u00d7 '+times.toFixed(1)+' = '+money(times*(i?p.full:p.basic))+'/yr');
+      // visitPrices() never counts a full service below a basic one: say so when the slider shows less than is counted
+      var floored=i && p.full>S[b.id];
+      setText('s-'+b.id,(floored?'counted as '+money(p.full)+' ':'')+'\u00d7 '+times.toFixed(1)+' = '+money(times*(i?p.full:p.basic))+'/yr');
     });
   });
   document.querySelectorAll('[data-susp]').forEach(function(b){ b.setAttribute('aria-pressed',Number(b.dataset.susp)===S.suspHours); });
@@ -1585,6 +1588,12 @@ function renderSchedule(){
     }).join('')+'</tbody></table><p class="ws-note">'+Math.round(hours)+' ride hours a season at '+S[SPEED_INPUT.id]+' mph. '+esc(SERVICE_PRICE_SHORT)+'</p>':'');
 }
 
+
+// A service clock names only the parts still counted (skipping the fork leaves the shock's clock running).
+function clockLabel(c){
+  var live=c.skips.filter(function(k){ return !SKIP[k]; });
+  return c.solo && live.length===1 ? c.solo[c.skips.indexOf(live[0])] : c.label;
+}
 
 // ── 5-year outlook chart ───────────────────────────────────────────────────
 /* Geometry, in the chart SVG's own units. On screen the viewBox is as wide as the chart is shown, so 1 unit = 1 px and
@@ -1872,21 +1881,22 @@ function renderSeason(){
   setHTML('season-num',money(spent)+' <small>of '+money(plan.total)+'</small>');
   var slider=el('season-week'); slider.value=w;
   slider.setAttribute('aria-valuetext','week '+w+' of '+WEEKS_PER_SEASON+', '+money(spent));
-  var dueKey=due<1?'':crowded?esc(marked.label)+': due '+Math.floor(due)+' times a season, by the maker&#8217;s hours. '
-                            :'&#9650; '+esc(marked.label.toLowerCase())+' due, by the maker&#8217;s hours. ';
+  var dueKey=due<1?'':crowded?esc(clockLabel(marked))+': due '+Math.floor(due)+' times a season, by the maker&#8217;s hours. '
+                            :'&#9650; '+esc(clockLabel(marked).toLowerCase())+' due, by the maker&#8217;s hours. ';
   setHTML('season-key',dueKey+
     miles.toLocaleString('en-US')+' equivalent trail miles at '+S[SPEED_INPUT.id]+' mph is about '+Math.round(hours)+' ride hours a season. Change the speed under Suspension &amp; Pivots.');
   setText('season-note',(S.suspHours?SEASON_NOTE_HOURS:SEASON_NOTE_YEARLY)+' '+SEASON_NOTE_CLOCKS);
 
   var done=Math.round(hours*w/WEEKS_PER_SEASON);
   var meters=SERVICE_CLOCKS.map(function(c){
-    if(c.skips.every(function(k){ return SKIP[k]; })) return meterHTML(c.label,0,'skipped');
+    var label=clockLabel(c);
+    if(c.skips.every(function(k){ return SKIP[k]; })) return meterHTML(label,0,'skipped');
     if(S.suspHours){   // serviced on schedule, so the clock restarts each time
       var times=Math.floor(done/c.hours), since=done-times*c.hours;
-      return meterHTML(c.label,1-since/c.hours,(c.hours-since)+' h left'+(times?' \u00b7 serviced '+times+'\u00d7':''));
+      return meterHTML(label,1-since/c.hours,(c.hours-since)+' h left'+(times?' \u00b7 serviced '+times+'\u00d7':''));
     }
-    return done<=c.hours ? meterHTML(c.label,1-done/c.hours,(c.hours-done)+' h left')
-                         : meterHTML(c.label,0,'overdue by '+(done-c.hours)+' h',true);
+    return done<=c.hours ? meterHTML(label,1-done/c.hours,(c.hours-done)+' h left')
+                         : meterHTML(label,0,'overdue by '+(done-c.hours)+' h',true);
   });
   ITEMS.forEach(function(it){
     if(!it.meter) return;
