@@ -281,6 +281,7 @@ details.ws[open] .panel-chev{transform:none}
 .ws-note{font-size:.65rem;color:#71717A;margin-top:.625rem;line-height:1.5}
 .ws-capped{margin-top:.75rem;padding:.6rem .75rem;border:1px solid #B42318;border-radius:.6rem;background:#FEF3F2;color:#7A271A;font-size:.75rem;line-height:1.5}
 .ws-capped:empty{display:none}
+.ws-capped-list,.ws-capped-list span{display:block}
 .sn-beyond{color:#7A271A}
 .sn-beyond:not(:last-child){margin-bottom:.5rem}
 .sections{display:flex;flex-direction:column;gap:1rem}
@@ -289,6 +290,7 @@ details.ws[open] .panel-chev{transform:none}
 .susp-read strong{color:#18181B}
 #susp-src{margin:.25rem 0}
 #susp-src:empty{display:none}
+.susp-sheet{display:none}
 .reset-btn{width:100%;min-height:44px;margin-top:1.25rem;padding:.75rem;border-radius:.75rem;border:1px solid #D4D4D8;background:#fff;color:#71717A;font-size:.875rem;font-weight:500;font-family:'Space Grotesk',system-ui,sans-serif;cursor:pointer}
 .reset-btn:hover{background:#F4F4F5}
 .footnote{font-size:.7rem;color:var(--page-muted);margin-top:1rem;line-height:1.6}
@@ -532,7 +534,7 @@ dialog:not([open]){display:none}
 body{background:#fff;color:var(--p-ink);min-height:0}
 
 /* ── Chrome that is meaningless on paper ── */
-.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.susp-mode .seg,.tip,.chevron,.bat-egg,#go-overlay,.sticky,.season-card,.proj-cal,.sheet,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
+.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.susp-mode .seg,.susp-mode #item-rideSpeed,.susp-read,#susp-src,.susp-item.hourly,.ws-capped-list,#ws-equiv,.tip,.chevron,.bat-egg,#go-overlay,.sticky,.season-card,.proj-cal,.sheet,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
 .skip-btn.active{border:1px solid var(--p-ink2);background:#fff;color:var(--p-ink2);font-size:.75rem}
 .pmr-badge{width:44px;height:44px}
 /* Screen touch targets (40px chips, 40px-tall sliders) would bloat the page; paper doesn't need them. */
@@ -647,6 +649,16 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
 #proj-svg .base{stroke:var(--p-ink2)}
 #proj-svg .seg.tex-plain{fill:#fff;stroke:var(--p-ink2);stroke-width:1}
 .proj-card .section-sub{color:var(--p-muted);margin-bottom:.25rem}
+.susp-mode{margin:0;padding:0;border:0}
+.susp-sheet{display:block}
+.susp-sheet table{width:100%;border-collapse:collapse;font-size:.7rem;color:var(--p-ink2)}
+.susp-sheet th,.susp-sheet td{padding:.15rem .25rem .15rem 0;text-align:left;border-bottom:1px solid var(--p-hair);font-weight:500}
+.susp-sheet thead th{font-weight:700}
+.susp-sheet td:last-child,.susp-sheet th:last-child{text-align:right;padding-right:0}
+.susp-sheet small{color:var(--p-muted)}
+.susp-sheet .ws-note{margin:.2rem 0;font-size:.65rem}
+.ws-capped{margin-top:.3rem;padding:.2rem .5rem}
+.ws-capped:not(:empty) ~ .ws-note{display:none}   /* the notice takes the ballpark line's place so the page count holds; the footer still says ballpark */
 #sec-anc .section-sub{display:none}   /* its helper line is a screen hint; hiding it is what lets this card sit on page 1 */
 .ws-rule{border-top-color:var(--p-hair)}
 }
@@ -908,6 +920,7 @@ var DROPPER_REBUILD_H=600;     // ride hours between complete dropper rebuilds (
 var MIN_SERVICES_PER_YEAR=1;   // our assumption: even a very light rider pays for one visit a year
 var DEFAULT_SUSP_HOURS=0;      // what fork + shock open on: 0 = once a year, 1 = by ride hours. Changing it also changes what older share links show
 var SERVICE_PRICE_NOTE='Price per visit is shop labor plus a RockShox service kit, checked January 2027. Fork and shock labor averages the posted rates at Golden Bike Shop and Wheat Ridge Cyclery (Colorado); dropper labor is Golden\u2019s, with a complete rebuild every 600 h. Set your shop\u2019s price, or the kit alone if you do the work. Piggyback shocks cost more.';
+var SERVICE_PRICE_SHORT='Per visit: shop labor plus a RockShox kit, Front Range shop rates and online kit prices, January 2027.';   // the printed version of the note above
 var SEASON_NOTE_YEARLY='Suspension service, unless you skip it, is budgeted once a year, before week 1.';
 var SEASON_NOTE_HOURS='Fork, shock and dropper services are paid as each interval comes due.';
 var SEASON_NOTE_CLOCKS='The service clocks use RockShox\u2019s published intervals (50 h and 200 h); Fox, newer shocks and some droppers differ, so check yours.';
@@ -1419,6 +1432,7 @@ function scheduleHTML(){
     '<p class="susp-read" id="susp-read"></p>'+
     sliderHTML({id:SPEED_INPUT.id,label:SPEED_INPUT.label,unit:SPEED_INPUT.unit,sub:'sets ride hours'})+
     '<p class="ws-note" id="susp-src"></p>'+
+    '<div class="susp-sheet" id="susp-sheet"></div>'+   // paper only: the price sliders as a small table
   '</div>';
 }
 
@@ -1522,8 +1536,8 @@ function update(){
   setText('ws-miles',sg.mi.toLocaleString()+' equivalent trail mi/yr');
   WS_RESULTS.forEach(function(r){ setText('ws-'+r.id,r.decimals?sg[r.id].toFixed(r.decimals):sg[r.id]); });
   var over=beyondDials(sg);
-  swapHTML('ws-capped',over.list.length?'&#9888; <strong>Your riding is beyond what the dials hold.</strong><br>'+over.list.map(esc).join('<br>')+
-    '<br>About <strong>'+money(over.cost)+'/yr</strong> is not counted.':'');
+  swapHTML('ws-capped',over.list.length?'&#9888; <strong>Your riding is beyond what the dials hold.</strong> <span class="ws-capped-list">'+
+    over.list.map(function(x){ return '<span>'+esc(x)+'</span>'; }).join('')+'</span>About <strong>'+money(over.cost)+'/yr</strong> is not counted.':'');
 
   renderSchedule();
   renderProjection();
@@ -1561,6 +1575,14 @@ function renderSchedule(){
   }
   setHTML('susp-read',text);
   setText('susp-src',on?SERVICE_PRICE_NOTE:'');
+  document.querySelectorAll('.susp-item').forEach(function(w){ w.classList.toggle('hourly',on); });
+  setHTML('susp-sheet',on?'<table><thead><tr><th scope="col">By ride hours</th><th scope="col">Basic</th><th scope="col">Full</th><th scope="col">Per year</th></tr></thead><tbody>'+
+    items.map(function(it){
+      var n=servicesPerYear(it), p=visitPrices(it);
+      function cell(price,times,every){ return '<td>'+money(price)+' \u00d7 '+times.toFixed(1)+' <small>('+every+' h)</small></td>'; }
+      return '<tr><th scope="row">'+esc(shortName(it))+'</th>'+cell(p.basic,n.basic,it.byHours[0].every)+cell(p.full,n.full,it.byHours[1].every)+
+        '<td>'+(isSkipped(it)?'skipped':money(costByHours(it)))+'</td></tr>';
+    }).join('')+'</tbody></table><p class="ws-note">'+Math.round(hours)+' ride hours a season at '+S[SPEED_INPUT.id]+' mph. '+esc(SERVICE_PRICE_SHORT)+'</p>':'');
 }
 
 
