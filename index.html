@@ -898,6 +898,7 @@ var VIEW_ANNUAL=0, VIEW_CASH=1, VIEW_CALENDAR=2;   // 5-year outlook views; the 
 var SEASON_START_WEEK=12;      // where the week slider sits on first load
 var SEASON_PLAY_MS=220;        // Play: milliseconds per week
 var SEASON_DRAG_PX=8;          // a finger must travel this far, more sideways than down, before it drags the week
+var PHONE_CLOSED_PANELS=['season'];   // data-panel ids that start closed on narrow screens (COMPACT_QUERY), so the cost dials sit higher
 var FONT_WAIT_MS=1200;         // longest the receipt image waits for its web font before drawing with a system one
 var SPEED_INPUT={id:'rideSpeed',label:'Average riding speed',min:4,max:15,step:1,def:8,unit:' mph'};   // our assumption; turns worksheet miles into ride hours
 /* ---------- suspension service by ride hours ---------- */
@@ -1930,7 +1931,7 @@ function playSeason(){
 // ── Collapsible panels ─────────────────────────────────────────────────────
 /* Any element with data-panel="id" that holds a .section-title heading and a .panel-body is collapsible.
    TO MAKE A NEW CARD COLLAPSIBLE: give it data-panel, a .section-head > h2.section-title, and wrap its content in .panel-body.
-   State lives in memory only (every panel starts open on each visit); nothing is saved. */
+   State lives in memory only; nothing is saved. Every panel starts open, except PHONE_CLOSED_PANELS on narrow screens. */
 var CHEVRON_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down panel-chev" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>';   // Lucide "chevron-down" (ISC licence), inline
 function panelCards(){ return Array.prototype.slice.call(document.querySelectorAll('[data-panel]')); }
 function setPanel(card,open){
@@ -1948,6 +1949,9 @@ function initPanels(){
     var h=card.querySelector('.section-title'), body=card.querySelector('.panel-body'), id='body-'+card.dataset.panel;
     body.id=id;
     h.innerHTML='<button type="button" class="panel-toggle" aria-expanded="true" aria-controls="'+id+'"><span>'+esc(h.textContent)+'</span>'+CHEVRON_SVG+'</button>';
+  });
+  if(window.matchMedia(COMPACT_QUERY).matches) panelCards().forEach(function(card){
+    if(PHONE_CLOSED_PANELS.indexOf(card.dataset.panel)>=0) setPanel(card,false);
   });
   syncPanelsAll();
 }
