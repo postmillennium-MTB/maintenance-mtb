@@ -1672,7 +1672,7 @@ function renderProjection(){
   var sumOf=function(rs){ return rs.reduce(function(a,r){ return a+r.total; },0); };
   var total=sumOf(rows), otherTotal=sumOf(other);
   setText('proj-total',money(total)+' / '+PROJECTION_YEARS+' yr');
-  var aged=AGED_ITEMS.some(function(it){ return !isSkipped(it) && S['age_'+it.id]>0; });
+  var aged=AGED_ITEMS.some(function(it){ return !isSkipped(it) && !(it.byHours && S.suspHours) && S['age_'+it.id]>0; });
   setText('proj-assume',(S.cashView?'Cash timing':'Annualized')+' · '+S.inflation+'%/yr price inflation · '+(aged?"uses your 'months since last replaced' inputs":'every part assumed new today'));
   var peakI=0; rows.forEach(function(r,i){ if(r.total>rows[peakI].total) peakI=i; });
   var avgMo=total/(PROJECTION_YEARS*12), save=setAside(proj.cash);
