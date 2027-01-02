@@ -39,6 +39,7 @@
     · renderProjection() ........ the chart, callout and table; drawn at the width it is shown, so chart text stays readable
     · sticky total .............. syncSticky(): the slim total bar that appears once the dial scrolls away
     · persist() / showNotice() .. the saved estimate (this device only) and the Undo bar
+    · renderTabButton() ......... the "ride tab" button under the dial, which opens the share sheet
     · share link, print, init
 
   TO ADD A LINE ITEM:        add ONE entry to ITEMS (at the end of the array).
@@ -204,6 +205,12 @@ h1{font-size:1.5rem;font-weight:700;color:var(--page-ink,#18181B)}   /* --page-i
 .card{background:#fff;border:1px solid #E4E4E7;border-radius:1rem;padding:1.25rem;box-shadow:0 1px 2px rgba(0,0,0,.04);margin-bottom:1rem}
 /* ── Gauge: dial + $ figures in one SVG. Capped at 16rem wide (it used to fill the card) because the figures now sit inside the arc. ── */
 .gauge-card{border-radius:1.5rem;padding:1rem 1.25rem .75rem}
+/* The receipt's front door: the header's paper-plane icon alone does not say there is one */
+.tab-btn{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 .4rem;min-height:44px;margin:.6rem auto .25rem;padding:.35rem 1.1rem;border:1px solid #0E7490;border-radius:999px;background:#fff;color:#0E7490;font:600 .85rem 'Space Grotesk',system-ui,sans-serif;cursor:pointer}
+.tab-btn:hover{background:#E0F2FE}
+.tab-btn strong{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.tab-btn[hidden]{display:none}   /* display:flex above would otherwise override the attribute */
+@media (max-width:360px){.tab-btn{padding-left:.7rem;padding-right:.7rem}}   /* keeps the label on one line on the narrowest phones */
 #gauge-svg{display:block;width:100%;max-width:16rem;margin:0 auto}
 .g-num{font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:700;fill:#18181B}
 .g-yr{font-size:10px;font-weight:500;fill:#71717A}
@@ -381,6 +388,7 @@ details.proj-table th[scope="row"]{text-align:left;color:#71717A}
   [data-density="compact"] .wrap{padding-top:1.25rem;padding-bottom:1.25rem}
   [data-density="compact"] .card{padding:.875rem 1rem;margin-bottom:.75rem;border-radius:.875rem}
   [data-density="compact"] .gauge-card{padding:.5rem 1rem .25rem;border-radius:1.25rem}
+  [data-density="compact"] .tab-btn{min-height:40px;margin:.35rem auto .25rem}
   [data-density="compact"] #gauge-svg{max-width:13.5rem}
   [data-density="compact"] .g-lab{font-size:9.5px}   /* BUDGET / TYPICAL / PREMIUM: about 10px on a phone */
   [data-density="compact"] .top-row{margin-bottom:.75rem}
@@ -545,7 +553,7 @@ dialog:not([open]){display:none}
 body{background:#fff;color:var(--p-ink);min-height:0}
 
 /* ── Chrome that is meaningless on paper ── */
-.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.susp-mode .seg,.susp-opts,#susp-stretch,.notice,.susp-mode #item-rideSpeed,.susp-read,#susp-src,.susp-item.hourly,#ws-equiv,.tip,.chevron,.bat-egg,#go-overlay,.sticky,.season-card,.proj-cal,.sheet,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
+.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.susp-mode .seg,.susp-opts,#susp-stretch,.notice,.susp-mode #item-rideSpeed,.susp-read,#susp-src,.susp-item.hourly,#ws-equiv,.tip,.chevron,.bat-egg,#go-overlay,.sticky,.season-card,.proj-cal,.sheet,.tab-btn,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
 .skip-btn.active{border:1px solid var(--p-ink2);background:#fff;color:var(--p-ink2);font-size:.75rem}
 .pmr-badge{width:44px;height:44px}
 /* Screen touch targets (40px chips, 40px-tall sliders) would bloat the page; paper doesn't need them. */
@@ -742,6 +750,8 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
       <text class="g-lab" x="100" y="113" text-anchor="middle">TYPICAL</text>
       <text class="g-lab" x="172" y="113" text-anchor="middle">PREMIUM</text>
     </svg>
+    <!-- Opens the same per-ride receipt as the header's share button. renderTabButton() labels it and unhides it. -->
+    <button type="button" class="tab-btn" id="btn-tab" aria-haspopup="dialog" hidden></button>
   </div>
 
   <!-- View options: compact / regular density, and collapse / expand every panel at once. Both help on a phone, where the page is a long scroll. -->
@@ -925,6 +935,7 @@ var DEFAULT_INFLATION=3;       // % per year selected on first load
 var MAX_AGE_MONTHS=36;         // top of the "months since last replaced" sliders (= the longest interval)
 var STICKY_AT_PX=40;           // the sticky total appears once less than this much of the dial is still on screen
 var SHARE_BASE_URL='https://www.postmillenniumrenaissance.com/maintenance/';   // share links always point at the PMR page, not the bare github.io frame
+var TAB_BUTTON_LABEL='Show my ride tab';   // the button under the dial; the per-ride price is added after it
 var VIEW_ANNUAL=0, VIEW_CASH=1, VIEW_CALENDAR=2;   // 5-year outlook views; the number is what travels in share links
 
 /* ---------- Ride your season ---------- */
@@ -1575,6 +1586,7 @@ function update(){
   lines.forEach(function(l){ annualOf[l.id]=l.annual; grand+=l.annual; });
 
   updateGauge(grand);
+  renderTabButton();
   SECTIONS.forEach(function(s){
     setText('t-'+s.id,money(totals[s.id])+'/yr');
     var share=(grand>0?totals[s.id]/grand*100:0)+'%';
@@ -2448,6 +2460,13 @@ function receiptData(){
     foot:['NO REFUNDS ON DEFERRED SERVICE',SHARE_BASE_URL.replace(/^https:\/\/www\.|\/$/g,'')]
   };
 }
+// The receipt's per-ride price on a button under the dial, so the two can never disagree.
+// A browser with no <dialog> cannot show the receipt, so it gets no button (the header icon still copies the link).
+function renderTabButton(){
+  var b=el('btn-tab'); if(!el('share-sheet').showModal) return;
+  swapHTML('btn-tab', esc(TAB_BUTTON_LABEL)+' <span aria-hidden="true">\u00b7</span> <strong>'+receiptData().perRide+'/ride</strong>');
+  b.hidden=false;
+}
 function renderReceipt(){
   var r=receiptData();
   function row(a,b,cls){ return '<div class="rc-row'+(cls?' '+cls:'')+'"><span>'+esc(a)+'</span><span>'+esc(b)+'</span></div>'; }
@@ -2517,7 +2536,7 @@ document.addEventListener('pointerdown',function(e){ pressedBackdrop=e.target===
 document.addEventListener('click', function(e){
   var c=e.target.closest?e.target.closest.bind(e.target):function(){ return null; };
   var sheet=el('share-sheet');
-  if(c('#btn-share')){   // closest(): a click on the icon's <svg>/<path> must count too
+  if(c('#btn-share') || c('#btn-tab')){   // closest(): a click on an icon's <svg>/<path> or the button's <strong> must count too
     if(!sheet.showModal){ copyLink(); return; }   // a browser with no <dialog>: copy the link, as before
     renderReceipt(); setText('sheet-status',''); sheet.showModal(); prepareShareImage(); return;
   }
