@@ -82,7 +82,7 @@ The switch in Suspension & Pivots replaces the three yearly dials (fork, shock, 
 | Rear shock | $95 every 50 h | $200 every 200 h |
 | Dropper | $85 every 50 h | $205 complete rebuild every 600 h |
 
-A full service takes the place of the regular one due at the same time, there is at least one visit a year, and a full service is never priced below a regular one (all three are our assumptions). Kit names also carry time limits (1 year for fork and shock, 2 years for the dropper); the tool counts hours only.
+A full service takes the place of the regular one due at the same time, there is at least one visit a year, and a full service is never priced below a regular one (all three are our assumptions). RockShox kit names also carry time limits (1 year for fork and shock; 1 to 3 years for dropper kits, by model); the tool counts hours only.
 
 At the default riding this is **$1,625 a year against $360 once a year**, which moves the total from $1,138 to $2,402. Set every price to the kit alone (do-it-yourself) and it is about $474, for a total of $1,251.
 
