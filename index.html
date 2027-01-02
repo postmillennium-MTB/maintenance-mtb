@@ -32,6 +32,7 @@
     · projection() .............. 5-year spend, cash timing vs annualized
     · setAside() ................ monthly saving that is never behind at a year-end, plus what is overdue
     · renderCalendar() .......... the Calendar view of the 5-year outlook: which part is bought in which year
+    · beyondDials() ............. what the worksheet suggests beyond the dial limits, and its yearly cost
     · seasonPlan() / renderSeason() ... Ride your season: spend and part wear, week by week
     · receiptData() ............. the per-ride receipt in the share sheet (and the image made from it)
     · build() / update() ........ page construction and display
@@ -277,6 +278,10 @@ details.ws[open] .panel-chev{transform:none}
 .ws-apply{width:100%;min-height:44px;margin-top:.75rem;padding:.625rem;border-radius:.5rem;border:none;background:#0E7490;color:#fff;font-size:.8rem;font-weight:600;font-family:'Space Grotesk',system-ui,sans-serif;cursor:pointer}
 .ws-apply:hover{background:#0C617A}
 .ws-note{font-size:.65rem;color:#71717A;margin-top:.625rem;line-height:1.5}
+.ws-capped{margin-top:.75rem;padding:.6rem .75rem;border:1px solid #B42318;border-radius:.6rem;background:#FEF3F2;color:#7A271A;font-size:.75rem;line-height:1.5}
+.ws-capped:empty{display:none}
+.sn-beyond{color:#7A271A}
+.sn-beyond:not(:last-child){margin-bottom:.5rem}
 .sections{display:flex;flex-direction:column;gap:1rem}
 .susp-mode{margin:.6rem 0 .25rem;padding-bottom:.25rem;border-bottom:1px solid #F4F4F5}
 .susp-read{font-size:.75rem;color:#3F3F46;line-height:1.55;margin:.5rem 0}
@@ -777,9 +782,10 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
           <span class="ws-miles" id="ws-miles">0 mi-equiv/yr</span>
         </div>
         <div class="ws-grid" id="ws-grid"></div>
+        <div class="ws-capped" id="ws-capped" role="status"></div>
         <button type="button" class="ws-apply" id="btn-apply">Apply to dials above &#8593;</button>
         <button type="button" class="ws-reset" id="btn-ws-reset">Reset worksheet to defaults</button>
-        <p class="ws-note">Ballpark only &#8212; based on ~800 mi rear tire life; bike-park days weighted heavier for braking and cornering load. <span class="ws-apply-note">Apply sets tires, pad sets, rotors, sealant (at ~$25 per refill) and the chain interval; dials cap at 7 tires, 12 pad sets and 4 rotors.</span> Tune the dials yourself after applying.</p>
+        <p class="ws-note">Ballpark only &#8212; based on ~800 mi rear tire life; bike-park days weighted heavier for braking and cornering load. <span class="ws-apply-note" id="ws-apply-note"></span> Tune the dials yourself after applying.</p>
       </div>
     </div>
   </details>
@@ -992,6 +998,9 @@ var SECTIONS=[
    for its own default inputs, so the page does not open disagreeing with itself. Change a WS_INPUTS default or a wear
    constant and re-match them (the "Ride your season" panel says so on screen when they differ).
 
+   DIAL LIMITS: the tire, pad-set and sealant tops are sized for a heavy season (5 x 20 mi trail, 3 x 15 mi enduro, 30 park
+   days). When the worksheet suggests more than a dial holds, the page says so instead of trimming silently.
+
    SHARE LINKS: the first 25 state values travel in a FROZEN positional order (LEGACY_STATE_KEYS below) so every
    link already shared keeps working. Anything else (inflation, view, months-since-replaced, new items) rides
    in a named key:value part, so adding items never breaks old links. ================================== */
@@ -1015,13 +1024,13 @@ var ITEMS=[
     egg:"Remember, it's a battery-powered derailleur, not an electric drivetrain."},
 
   {sec:'on',kind:'svc',id:'chainLube',short:'Lube or wax',label:'Chain lube or wax',min:30,max:100,step:5,def:50,badge:'Annual',months:12,smooth:true,skip:'chainLube'},
-  {sec:'on',kind:'svc',id:'sealant',short:'Sealant',season:'wear',meter:'Sealant',refill:SEALANT_REFILL_COST,label:'Tubeless sealant',min:25,max:100,step:5,def:50,badge:'Annual',assumed:true,months:12,smooth:true,skip:'sealant'},
+  {sec:'on',kind:'svc',id:'sealant',short:'Sealant',season:'wear',meter:'Sealant',refill:SEALANT_REFILL_COST,label:'Tubeless sealant',min:25,max:200,step:5,def:50,badge:'Annual',assumed:true,months:12,smooth:true,skip:'sealant'},
   {sec:'on',kind:'unit',id:'tires',short:'Tires',season:'wear',meter:'Next tire',label:'Tires',skip:'tires',
     cost:{id:'tireCost',label:'Tire — price each',min:50,max:110,step:5,def:75,badge:'Per tire'},
-    qty:{id:'tireQty',label:'Tires per year',min:1,max:7,step:1,def:3,unit:' tires',badge:'Qty'}},
+    qty:{id:'tireQty',label:'Tires per year',min:1,max:16,step:1,def:3,unit:' tires',badge:'Qty'}},
   {sec:'on',kind:'unit',id:'pads',short:'Brake pads',season:'wear',meter:'Brake pads',label:'Brake pads',skip:'pads',skipEgg:true,
     cost:{id:'padCost',label:'Brake pads — price per set',min:15,max:50,step:5,def:25,badge:'Per set'},
-    qty:{id:'padQty',label:'Pad sets per year',min:1,max:12,step:1,def:4,unit:' sets',badge:'Qty'}},
+    qty:{id:'padQty',label:'Pad sets per year',min:1,max:20,step:1,def:4,unit:' sets',badge:'Qty'}},
   {sec:'on',kind:'unit',id:'rotors',short:'Rotors',season:'wear',meter:'Next rotor',label:'Brake rotors',skip:'rotors',
     cost:{id:'rotorCost',label:'Brake rotor — price each',min:20,max:100,step:5,def:50,badge:'Per rotor'},
     qty:{id:'rotorQty',label:'Rotors per year',min:0,max:4,step:1,def:1,unit:' rotors',badge:'Qty'}},
@@ -1041,6 +1050,7 @@ var LEGACY_STATE_KEYS=['frontSusp','rearSusp','dropper','pivotBearings','chain',
    WS_RESULTS the suggestion cells, and what "Apply to dials" does with each one:
        key      dial that receives the number (clamped to its slider)     perUnit  multiplier first (refills -> $)
        intKey   instead sets this interval badge from chains/yr           skip     skip-chip group to un-skip
+       priceKey dial holding the price of one unit, to cost whatever will not fit on the dial (omit if already in $)
    TO ADD A WORKSHEET INPUT: one entry in WS_INPUTS (and use it in suggestions()). TO ADD A RESULT: one in WS_RESULTS. */
 var WS_GROUPS=[
   {id:'xc',title:'Cross-country / trail'},
@@ -1055,10 +1065,10 @@ var WS_INPUTS=[
   {id:'parkDays',group:'park',label:'Bike park days this season',min:0,max:50,step:1,def:5,unit:' days',sub:'counts ~'+PARK_DAY_TRAIL_RIDES+'x trail wear'}   // 0 allowed: a rider who never visits a bike park
 ];
 var WS_RESULTS=[
-  {id:'tires',cap:'Tires',key:'tireQty',skip:'tires',say:'{v} tires'},
-  {id:'pads',cap:'Pad sets',key:'padQty',say:'{v} pad sets'},
-  {id:'rotors',cap:'Rotors',key:'rotorQty',skip:'rotors',say:'{v} rotors'},
-  {id:'chains',cap:'Chains',decimals:1,intKey:'chainInt',skip:'chain',say:'a chain every {v} months'},   // shown per year to one decimal: 0.9 = "about every 13 months", which Apply snaps to 12
+  {id:'tires',cap:'Tires',key:'tireQty',priceKey:'tireCost',skip:'tires',say:'{v} tires'},
+  {id:'pads',cap:'Pad sets',key:'padQty',priceKey:'padCost',say:'{v} pad sets'},
+  {id:'rotors',cap:'Rotors',key:'rotorQty',priceKey:'rotorCost',skip:'rotors',say:'{v} rotors'},
+  {id:'chains',cap:'Chains',decimals:1,intKey:'chainInt',priceKey:'chain',skip:'chain',say:'a chain every {v} months'},   // shown per year to one decimal: 0.9 = "about every 13 months", which Apply snaps to 12
   {id:'sealant',cap:'Sealant',key:'sealant',perUnit:SEALANT_REFILL_COST,skip:'sealant',say:'${v} of sealant'}
 ];
 
@@ -1205,6 +1215,22 @@ function suggestions(){
   };
 }
 
+
+/* What the riding calls for that the dials cannot hold, and roughly what that leaves out of the total per year. */
+function beyondDials(sg){
+  var list=[], cost=0;
+  WS_RESULTS.forEach(function(r){
+    if(r.skip && SKIP[r.skip]) return;
+    if(r.intKey){   // a chain: the dial is an interval, so the limit is the shortest one on the badge
+      var shortest=Math.min.apply(null,INTERVALS_OF[r.intKey]), most=12/shortest;
+      if(sg[r.id]>=most+0.5){ list.push(r.cap+': '+sg[r.id].toFixed(r.decimals)+' a year needed, the fastest interval gives '+most); cost+=(sg[r.id]-most)*S[r.priceKey]; }
+      return;
+    }
+    var want=sg[r.id]*(r.perUnit||1), max=LIMITS[r.key][1], unit=r.priceKey?'':'$';
+    if(want>max){ list.push(r.cap+': '+unit+want+' suggested, dial stops at '+unit+max); cost+=(want-max)*(r.priceKey?S[r.priceKey]:1); }
+  });
+  return {list:list, cost:cost};
+}
 
 // ── The cost engine ────────────────────────────────────────────────────────
 /* Fork, shock and dropper are budgeted either once a year (their dial) or by ride hours: a basic service and a full one,
@@ -1437,6 +1463,9 @@ function build(){
     return '<div class="ws-cell"><span class="ws-num" id="ws-'+r.id+'">-</span><span class="ws-cap">'+esc(r.cap)+'</span></div>';
   }).join('');
 
+  setText('ws-apply-note','Apply sets tires, pad sets, rotors, sealant (at ~$'+SEALANT_REFILL_COST+' per refill) and the chain interval; dials stop at '+
+    LIMITS.tireQty[1]+' tires, '+LIMITS.padQty[1]+' pad sets, '+LIMITS.rotorQty[1]+' rotors and $'+LIMITS.sealant[1]+' of sealant.');
+
   // Advanced: months since last replaced (one slider per non-smooth svc item)
   el('adv-body').innerHTML=AGED_ITEMS.map(function(it){
     return sliderHTML({id:'age_'+it.id,label:it.label,unit:' mo',aria:it.label+', months since last replaced'});
@@ -1489,6 +1518,9 @@ function update(){
   var sg=suggestions(); lastSuggestions=sg;
   setText('ws-miles',sg.mi.toLocaleString()+' mi-equiv/yr');
   WS_RESULTS.forEach(function(r){ setText('ws-'+r.id,r.decimals?sg[r.id].toFixed(r.decimals):sg[r.id]); });
+  var over=beyondDials(sg);
+  swapHTML('ws-capped',over.list.length?'&#9888; <strong>Your riding is beyond what the dials hold.</strong><br>'+over.list.map(esc).join('<br>')+
+    '<br>About <strong>'+money(over.cost)+'/yr</strong> is not counted.':'');
 
   renderSchedule();
   renderProjection();
@@ -1851,8 +1883,11 @@ function renderSeason(){
     var want=r.intKey?nearestInterval(12/sg[r.id],INTERVALS_OF[r.intKey]):clampKey(r.key,sg[r.id]*(r.perUnit||1));
     if(want!==S[key]) differs.push(r.say.replace('{v}',want).replace(/^1 (.*)s$/,'1 $1'));
   });
-  swapHTML('season-apply',differs.length?'Your riding suggests '+esc(joinWords(differs))+'. The dials say otherwise.'+
-    '<button type="button" class="ws-apply" id="btn-apply-season">Set the dials from my riding</button>':'');
+  var over=beyondDials(sg);
+  swapHTML('season-apply',
+    (over.list.length?'<p class="sn-beyond">&#9888; Even at their limits, the dials run about '+money(over.cost)+'/yr short of your riding.</p>':'')+
+    (differs.length?'Your riding suggests '+esc(joinWords(differs))+'. The dials say otherwise.'+
+      '<button type="button" class="ws-apply" id="btn-apply-season">Set the dials from my riding</button>':''));
 }
 function stopSeason(){ clearInterval(seasonTimer); seasonTimer=null; setText('season-play','Play season'); }
 function playSeason(){
