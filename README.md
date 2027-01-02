@@ -13,7 +13,8 @@ Live: [postmillennium-mtb.github.io/maintenance-mtb](https://postmillennium-mtb.
 
 - **Cost dials** for every major service category — suspension, drivetrain, consumables, and ancillary
 - **Clickable interval badges** on chain, cassette, chainring and pivot bearings to cycle between 12 / 24 / 36 month replacement schedules (the chain also offers 4 and 6 months)
-- **Service schedule switch** — budget fork, shock and dropper service **Once a year** (default) or **By ride hours** (details below)
+- **Service schedule switch** — budget fork, shock and dropper service **Once a year** (default) or **By ride hours**, with a **Shop / Me, kits only** price switch and a **50 h / 100 h** basic-service interval (details below)
+- **Saved estimate and undo** — the estimate is there on the next visit, and Reset, Apply to dials and the price switch can be undone (details below)
 - **Annualized math** — every line item is converted to a per-year cost regardless of its service interval, so the grand total is always apples-to-apples
 - **Semicircle gauge** showing Budget / Typical / Premium zones at a glance, with a tick and dollar value at each zone edge ($1,280 and $2,050, derived from `ZONES`, `GMIN` and `GMAX`), with the yearly and monthly totals inside the dial
 - **"Where it goes" breakdown bar** showing the proportion of spend across four categories
@@ -38,7 +39,7 @@ Live: [postmillennium-mtb.github.io/maintenance-mtb](https://postmillennium-mtb.
 |---|---|
 | Suspension & Pivots | Front suspension service, rear suspension service, dropper service, pivot bearings |
 | Drivetrain | Chain, cassette, chainring (all with adjustable intervals), e-bike battery reserve |
-| Ongoing Consumables | Chain lube/wax, tubeless sealant, tires, brake pads, brake rotors |
+| Ongoing Consumables | Chain lube/wax, tubeless sealant, tires, brake pads, brake rotors, brake bleed |
 | Ancillary | Tire plugs, quick links, UDH hangers, misc. |
 
 ---
@@ -63,10 +64,13 @@ All costs are in USD. Ranges reflect the realistic spread across budget and prem
 | Brake pads (per set) | $15–$50 | $25 | Per unit, 4 sets a year |
 | Brake rotor (each) | $20–$100 | $50 | Per unit, 1 a year |
 | Ancillary | $10–$500 | $50 | Annual* |
+| Brake bleed (both brakes) | $10–$120 | $60 | 24 months (or 12) |
 
 *Interval assumed. See note in the tool footer.
 
-**Default grand total at baseline settings: $1,138/yr (~$95/mo)**
+**Default grand total at baseline settings: $1,168/yr (~$97/mo)**
+
+The brake bleed is [Wheat Ridge Cyclery's posted rate](https://www.wheatridgecyclery.com/articles/bike-maintenance-services-pg146.htm) for both brakes, checked January 2027. SRAM's interval chart gives DOT fluid a year and mineral oil two; tap the badge to switch. The slider range is ours.
 
 The default dials match the default rider in the Ride Worksheet below (chain interval, tires, pad sets, rotors, sealant). If you change a worksheet default or a wear constant, re-match them in `ITEMS`.
 
@@ -84,7 +88,11 @@ The switch in Suspension & Pivots replaces the three yearly dials (fork, shock, 
 
 A full service takes the place of the regular one due at the same time, there is at least one visit a year, and a full service is never priced below a regular one (all three are our assumptions). RockShox kit names also carry time limits (1 year for fork and shock; 1 to 3 years for dropper kits, by model); the tool counts hours only.
 
-At the default riding this is **$1,625 a year against $360 once a year**, which moves the total from $1,138 to $2,402. Set every price to the kit alone (do-it-yourself) and it is about $474, for a total of $1,251.
+At the default riding this is **$1,625 a year against $360 once a year**, which moves the total from $1,168 to $2,432.
+
+**Who does the work.** **Shop** and **Me, kits only** set all six per-visit prices at once. Kits only is about $474 a year (total $1,281) and counts no tools, oil or time. Neither button lights once you move a slider to your own price.
+
+**Basic service every 50 h or 100 h.** 50 h is the maker's maximum and the default. 100 h is there because many riders stretch it: at default riding it gives $960 with shop service, $281 with kits only. It is past RockShox's limit for fork lowers and for most air cans and Reverb droppers (newer Vivid and Super Deluxe air cans and the AXS B1 post allow it), and the tool says so on screen. Full services do not move. The service clocks follow the choice.
 
 **Price sources**, checked January 2027. Labor is the posted list rate, parts not included:
 
@@ -97,6 +105,17 @@ At the default riding this is **$1,625 a year against $360 once a year**, which 
 Fork and shock use the average of the two shops; the dropper uses Golden (which quotes its full dropper service at 200 h; the 600 h rebuild interval is the Reverb figure). Wheat Ridge was advertising 20% off suspension service; list prices are used. RockShox kits at online retail (Worldwide Cyclery, The Lost Co): fork ~$30 / ~$75, shock ~$30 / ~$45, dropper ~$30 / ~$95. Kits vary widely by model.
 
 To change the defaults: the `byHours` prices on the three `ITEMS` entries, `DROPPER_REBUILD_H`, or `DEFAULT_SUSP_HOURS` to open on ride hours.
+
+---
+
+## Saved estimate and undo
+
+The estimate is saved in the browser (`localStorage`) as only what differs from the defaults, so a later price update still reaches everything the visitor never touched. It stays on their device.
+
+- On the next visit a bar at the bottom says the estimate was restored, with **Start fresh**.
+- A share link wins over the saved estimate on screen and does not replace it until something is changed. **Show mine** goes back.
+- **Reset to defaults**, **Reset worksheet**, **Apply to dials** and a price switch that overwrote your own prices each offer **Undo**.
+- If the browser blocks storage (some private modes and embedded frames), nothing is remembered and everything else works.
 
 ---
 
@@ -196,7 +215,7 @@ One season is one year of the dials laid over `WEEKS_PER_SEASON` (30) weeks, so 
 
 ## Per-ride receipt
 
-Yearly cost ÷ rides per year, line by line. Rides = (XC + enduro rides/week) × 30 + park days, from the Ride Worksheet (155 at the defaults, so $1,138 is $7.34 a ride). The cents are rounded so the lines add up to the per-ride total. The image is drawn in the browser on a canvas; nothing is uploaded.
+Yearly cost ÷ rides per year, line by line. Rides = (XC + enduro rides/week) × 30 + park days, from the Ride Worksheet (155 at the defaults, so $1,168 is $7.54 a ride). The cents are rounded so the lines add up to the per-ride total. The image is drawn in the browser on a canvas; nothing is uploaded.
 
 ---
 
@@ -207,6 +226,7 @@ The page has a dedicated print stylesheet (one `@media print` block at the end o
 What it does:
 
 - By ride hours, the price sliders print as a small table
+- The Ride Worksheet prints its values without slider tracks, which keeps the document to two pages
 - Two pages, Letter or A4 (the 5-year chart prints on page 1; Ancillary tucks under Suspension to make room; the chart's controls, advanced inputs and table are screen-only, as are Ride your season, the calendar and the share sheet) (no fixed paper size is forced; margins only)
 - Prints correctly whether or not "Background graphics" is ticked (`print-color-adjust: exact`)
 - Print-only colors (`--p-*` tokens): all text at 4.8:1 or better against white, hairlines darkened so they survive a laser printer

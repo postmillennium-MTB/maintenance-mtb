@@ -38,6 +38,7 @@
     · build() / update() ........ page construction and display
     · renderProjection() ........ the chart, callout and table; drawn at the width it is shown, so chart text stays readable
     · sticky total .............. syncSticky(): the slim total bar that appears once the dial scrolls away
+    · persist() / showNotice() .. the saved estimate (this device only) and the Undo bar
     · share link, print, init
 
   TO ADD A LINE ITEM:        add ONE entry to ITEMS (at the end of the array).
@@ -291,6 +292,15 @@ details.ws[open] .panel-chev{transform:none}
 #susp-src{margin:.25rem 0}
 #susp-src:empty{display:none}
 .susp-sheet{display:none}
+.susp-opts{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;margin:.1rem 0 .6rem}
+.susp-opts[hidden]{display:none}
+.susp-opt{font-size:.75rem;font-weight:600;color:#3F3F46;margin-top:.25rem}
+/* Saved-estimate / undo notice: one bar pinned to the bottom of the frame */
+.notice{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(.75rem + env(safe-area-inset-bottom,0px));z-index:40;width:max-content;max-width:calc(100% - 1.5rem);display:flex;align-items:center;gap:.25rem;padding:.25rem .25rem .25rem .9rem;border-radius:.75rem;background:#18181B;color:#fff;font-size:.8rem;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.notice:empty{display:none}
+.notice-btn,.notice-x{flex:0 0 auto;min-height:44px;border:0;background:transparent;font-family:'Space Grotesk',system-ui,sans-serif;font-weight:700;cursor:pointer}
+.notice-btn{color:#7DD3FC;font-size:.8rem;padding:0 .6rem;white-space:nowrap}
+.notice-x{color:#A1A1AA;min-width:44px;font-size:1.15rem}
 .reset-btn{width:100%;min-height:44px;margin-top:1.25rem;padding:.75rem;border-radius:.75rem;border:1px solid #D4D4D8;background:#fff;color:#71717A;font-size:.875rem;font-weight:500;font-family:'Space Grotesk',system-ui,sans-serif;cursor:pointer}
 .reset-btn:hover{background:#F4F4F5}
 .footnote{font-size:.7rem;color:var(--page-muted);margin-top:1rem;line-height:1.6}
@@ -534,7 +544,7 @@ dialog:not([open]){display:none}
 body{background:#fff;color:var(--p-ink);min-height:0}
 
 /* ── Chrome that is meaningless on paper ── */
-.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.susp-mode .seg,.susp-mode #item-rideSpeed,.susp-read,#susp-src,.susp-item.hourly,.ws-capped-list,#ws-equiv,.tip,.chevron,.bat-egg,#go-overlay,.sticky,.season-card,.proj-cal,.sheet,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
+.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.susp-mode .seg,.susp-opts,#susp-stretch,.notice,.susp-mode #item-rideSpeed,.susp-read,#susp-src,.susp-item.hourly,.ws-capped-list,#ws-equiv,.tip,.chevron,.bat-egg,#go-overlay,.sticky,.season-card,.proj-cal,.sheet,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
 .skip-btn.active{border:1px solid var(--p-ink2);background:#fff;color:var(--p-ink2);font-size:.75rem}
 .pmr-badge{width:44px;height:44px}
 /* Screen touch targets (40px chips, 40px-tall sliders) would bloat the page; paper doesn't need them. */
@@ -617,6 +627,8 @@ input[type=range]::-moz-range-thumb{background:var(--p-ink);border:1px solid var
 /* ── Ride Worksheet: forced open by the beforeprint hook; lay its 3 rider profiles side by side ── */
 details.ws summary{padding:0 0 .5rem;list-style:none}
 .ws-body{padding:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-flow:column;grid-template-rows:auto 1fr;column-gap:.25in}
+/* Every worksheet value is printed beside its label, so the slider tracks and their end labels stay off paper (they cost a third page) */
+.ws-body input[type=range],.ws-body .ticks,#sec-on .section-sub{display:none}
 .ws-body>.ws-result{grid-column:1/-1;grid-row:3;background:#fff;border:1px solid var(--p-rule);margin-top:.5rem;break-inside:avoid}
 .ws-cell{border-color:var(--p-rule)}
 .ws-num{font-size:1.25rem}
@@ -842,6 +854,8 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
   </div>
 </main>
 
+<div class="notice" id="notice" role="status" aria-live="polite"></div>
+
 <div id="go-overlay" role="alertdialog" aria-modal="true" tabindex="-1" aria-label="Game over — brake pads cannot be skipped">
   <div class="go-box">
     <div class="go-title">GAME OVER</div>
@@ -919,21 +933,34 @@ var SERVICE_MINOR_H=50, SERVICE_MAJOR_H=200;   // ride hours between basic and f
 var DROPPER_REBUILD_H=600;     // ride hours between complete dropper rebuilds (Reverb AXS figure; regular dropper service is every SERVICE_MINOR_H)
 var MIN_SERVICES_PER_YEAR=1;   // our assumption: even a very light rider pays for one visit a year
 var DEFAULT_SUSP_HOURS=0;      // what fork + shock open on: 0 = once a year, 1 = by ride hours. Changing it also changes what older share links show
-var SERVICE_PRICE_NOTE='Price per visit is shop labor plus a RockShox service kit, checked January 2027. Fork and shock labor averages the posted rates at Golden Bike Shop and Wheat Ridge Cyclery (Colorado); dropper labor is Golden\u2019s, with a complete rebuild every 600 h. Set your shop\u2019s price, or the kit alone if you do the work. Piggyback shocks cost more.';
+var SERVICE_PRICE_NOTE='Price per visit is shop labor plus a RockShox service kit, checked January 2027. Fork and shock labor averages the posted rates at Golden Bike Shop and Wheat Ridge Cyclery (Colorado); dropper labor is Golden\u2019s, with a complete rebuild every 600 h. Move any slider to your own price. Piggyback shocks cost more.';
 var SERVICE_PRICE_SHORT='Per visit: shop labor plus a RockShox kit, Front Range shop rates and online kit prices, January 2027.';   // the printed version of the note above
+var KIT_PRICE_NOTE='Kit prices only, checked January 2027: no labor, tools, oil or your time. Kits vary a lot by model, so move any slider to your own price.';
+var KIT_PRICE_SHORT='Per visit: RockShox kit only (no labor, tools or oil), online prices, January 2027.';
+/* "Who does the work": one tap sets all six per-visit prices. `id` names the byHours field that holds each price.
+   The switch stores nothing of its own; it lights up when the six sliders match a preset. */
+var PRICE_PRESETS=[
+  {id:'def',label:'Shop',note:SERVICE_PRICE_NOTE,short:SERVICE_PRICE_SHORT},
+  {id:'kit',label:'Me, kits only',note:KIT_PRICE_NOTE,short:KIT_PRICE_SHORT}
+];
+/* "How often": ride hours between basic services (regular, for the dropper). Full services do not move. The first
+   choice is the maker's figure and the default; the second is what many riders actually do. */
+var BASIC_HOURS_CHOICES=[50,100];
+var BASIC_STRETCH_NOTE='100 h is past RockShox\u2019s 50 h maximum for fork lowers and for most air cans and Reverb droppers (newer Vivid and Super Deluxe air cans and the AXS B1 post allow it).';
 var SEASON_NOTE_YEARLY='Suspension service, unless you skip it, is budgeted once a year, before week 1.';
 var SEASON_NOTE_HOURS='Fork, shock and dropper services are paid as each interval comes due.';
 var SEASON_NOTE_CLOCKS='The service clocks use RockShox\u2019s published intervals (50 h and 200 h); Fox, newer shocks and some droppers differ, so check yours.';
+var SEASON_NOTE_STRETCHED='The service clocks use your 100 h basic interval (past RockShox\u2019s 50 h for most parts) and its 200 h full interval.';
 /* Hour-based service clocks. Source: SRAM / RockShox "Service Intervals" chart (GEN.0000000005593 Rev H): fork lower legs and
    rear air can 50 h (Deluxe, 2017-2026 Super Deluxe; newer Super Deluxe and Vivid air cans go 100 h); damper and spring 200 h
    on current forks and Deluxe / Super Deluxe shocks. Dropper: 50 h lower-post service on Reverb A1-B1 and on shop menus
    (Reverb AXS B1 goes 300 h). Maker's maximums, not measurements. `skips` = skip groups that, all
-   skipped, mark the clock as skipped. `mark` = show its due weeks under the season chart. `solo` = the name to use
+   skipped, mark the clock as skipped. `basic` = follows the "how often" switch. `mark` = show its due weeks under the season chart. `solo` = the name to use
    when only one of the two skip groups is left, in the order of `skips`. */
 var SERVICE_CLOCKS=[
-  {label:'Fork lowers + shock air can',solo:['Fork lowers','Shock air can'],hours:SERVICE_MINOR_H,skips:['frontSusp','rearSusp'],mark:true},
+  {label:'Fork lowers + shock air can',solo:['Fork lowers','Shock air can'],basic:true,hours:SERVICE_MINOR_H,skips:['frontSusp','rearSusp'],mark:true},
   {label:'Fork + shock dampers',solo:['Fork damper','Shock damper'],hours:SERVICE_MAJOR_H,skips:['frontSusp','rearSusp']},
-  {label:'Dropper post',hours:SERVICE_MINOR_H,skips:['dropper']}
+  {label:'Dropper post',basic:true,hours:SERVICE_MINOR_H,skips:['dropper']}
 ];
 
 /* ==== THEMES REGISTRY — the color schemes the swatch button cycles through, in order. ====
@@ -972,7 +999,7 @@ var THEME_STORAGE_KEY='pmrMaintenanceTheme';   // preference only: the tool work
 var SECTIONS=[
   {id:'susp',title:'Suspension & Pivots',legend:'Suspension',sub:'Tap the pivot badge to cycle 12 / 24 / 36 mo',color:'#2a78d6',texture:'solid'},
   {id:'dt',  title:'Drivetrain',legend:'Drivetrain',sub:'Tap an interval badge to change its schedule',color:'#eb6834',texture:'hatch'},
-  {id:'on',  title:'Ongoing Consumables',legend:'Ongoing',sub:'',color:'#1baf7a',texture:'dots'},
+  {id:'on',  title:'Ongoing Consumables',legend:'Ongoing',sub:'Bleed interval: 12 mo for DOT fluid, 24 mo for mineral oil',color:'#1baf7a',texture:'dots'},
   {id:'anc', title:'Ancillary',legend:'Ancillary',sub:'Tire plugs, quick links, UDH, etc.',color:'#6250d6',texture:'plain'}
 ];
 
@@ -994,9 +1021,10 @@ var SECTIONS=[
        cost{id,label,min,max,step,def,badge}   qty{id,label,min,max,step,def,unit,badge}   skip   as above
    kind 'toggle' an on/off yearly reserve:  stateKey · annual ($/yr) · badge · desc (HTML) · egg (text shown while ON)
 
-   byHours  (svc only) [basic, full] per-visit price sliders {id,label,min,max,step,def,every}, used in place of the
+   byHours  (svc only) [basic, full] per-visit price sliders {id,label,min,max,step,def,kit,every}, used in place of the
        yearly dial when the schedule is "By ride hours". `every` = ride hours between those visits. Each price is all-in:
-       shop labor + a RockShox service kit.
+       shop labor + a RockShox service kit (`def`), or the kit alone (`kit`, for riders who do the work). The basic
+       slider's `every` is the maker's figure; the "how often" switch can stretch it.
        Labor = posted list rates (parts not included) of two Colorado Front Range shops, checked January 2027; fork and
        shock use the average of the two, the dropper uses Golden (Wheat Ridge lists no dropper service):
          Golden Bike Shop      fork 50 h $100, 200 h $145 · rear shock 50 h $55, 200 h $135 · dropper $55, full $110
@@ -1022,14 +1050,14 @@ var SECTIONS=[
    in a named key:value part, so adding items never breaks old links. ================================== */
 var ITEMS=[
   {sec:'susp',kind:'svc',id:'frontSusp',short:'Fork',season:'start',label:'Front suspension service',min:110,max:165,step:5,def:135,badge:'Annual',assumed:true,months:12,skip:'frontSusp',
-    byHours:[{id:'forkBasic',label:'Fork, basic service',min:15,max:200,step:5,def:130,every:SERVICE_MINOR_H},    // labor 100 + kit 30
-             {id:'forkFull', label:'Fork, full service', min:40,max:350,step:5,def:260,every:SERVICE_MAJOR_H}]},  // labor 185 + kit 75
+    byHours:[{id:'forkBasic',label:'Fork, basic service',min:15,max:200,step:5,def:130,kit:30,every:SERVICE_MINOR_H},    // labor 100 + kit 30
+             {id:'forkFull', label:'Fork, full service', min:40,max:350,step:5,def:260,kit:75,every:SERVICE_MAJOR_H}]},  // labor 185 + kit 75
   {sec:'susp',kind:'svc',id:'rearSusp',short:'Rear shock',season:'start',label:'Rear suspension service',min:130,max:200,step:5,def:150,badge:'Annual',assumed:true,months:12,skip:'rearSusp',
-    byHours:[{id:'shockBasic',label:'Rear shock, basic service',min:15,max:200,step:5,def:95,every:SERVICE_MINOR_H},    // labor 65 + kit 30
-             {id:'shockFull', label:'Rear shock, full service', min:40,max:350,step:5,def:200,every:SERVICE_MAJOR_H}]},  // labor 155 + kit 45
+    byHours:[{id:'shockBasic',label:'Rear shock, basic service',min:15,max:200,step:5,def:95,kit:30,every:SERVICE_MINOR_H},    // labor 65 + kit 30
+             {id:'shockFull', label:'Rear shock, full service', min:40,max:350,step:5,def:200,kit:45,every:SERVICE_MAJOR_H}]},  // labor 155 + kit 45
   {sec:'susp',kind:'svc',id:'dropper',short:'Dropper',season:'start',label:'Dropper service',min:50,max:100,step:5,def:75,badge:'Annual',assumed:true,months:12,skip:'dropper',
-    byHours:[{id:'dropperBasic',label:'Dropper, regular service',min:15,max:200,step:5,def:85,every:SERVICE_MINOR_H},    // labor 55 + kit 30
-             {id:'dropperFull', label:'Dropper, complete rebuild',min:40,max:350,step:5,def:205,every:DROPPER_REBUILD_H}]},  // labor 110 + kit 95
+    byHours:[{id:'dropperBasic',label:'Dropper, regular service',min:15,max:200,step:5,def:85,kit:30,every:SERVICE_MINOR_H},    // labor 55 + kit 30
+             {id:'dropperFull', label:'Dropper, complete rebuild',min:40,max:350,step:5,def:205,kit:95,every:DROPPER_REBUILD_H}]},  // labor 110 + kit 95
   {sec:'susp',kind:'svc',id:'pivotBearings',short:'Pivots',season:'wear',label:'Suspension pivot bearings',min:50,max:260,step:5,def:150,intKey:'pivotInt',defMonths:24,skip:'pivotBearings'},
 
   {sec:'dt',kind:'svc',id:'chain',short:'Chain',season:'wear',meter:'Chain',label:'Chain',min:50,max:100,step:5,def:75,intKey:'chainInt',defMonths:12,intervals:[4,6,12,24,36],skip:'chain'},   // 4 / 6 mo = 3 / 2 chains a year, for heavy riders
@@ -1051,7 +1079,12 @@ var ITEMS=[
     cost:{id:'rotorCost',label:'Brake rotor — price each',min:20,max:100,step:5,def:50,badge:'Per rotor'},
     qty:{id:'rotorQty',label:'Rotors per year',min:0,max:4,step:1,def:1,unit:' rotors',badge:'Qty'}},
 
-  {sec:'anc',kind:'svc',id:'ancillary',short:'Incidentals',label:'Incidentals budget',min:10,max:500,step:5,def:50,badge:'Annual',assumed:true,months:12,smooth:true,skip:'ancillary'}
+  {sec:'anc',kind:'svc',id:'ancillary',short:'Incidentals',label:'Incidentals budget',min:10,max:500,step:5,def:50,badge:'Annual',assumed:true,months:12,smooth:true,skip:'ancillary'},
+
+  // Added after launch, so it sits at the END of the array (skip bits in share links are positional); `sec` puts it beside the
+  // pads and rotors. $60 for both brakes = Wheat Ridge Cyclery's posted rate, checked January 2027. Interval: SRAM's chart says
+  // DOT fluid yearly, mineral oil every two years. The $10-$120 slider range is ours.
+  {sec:'on',kind:'svc',id:'brakeBleed',short:'Brake bleed',label:'Brake bleed, both brakes',min:10,max:120,step:5,def:60,intKey:'bleedInt',defMonths:24,intervals:[12,24],skip:'brakeBleed'}
 ];
 
 /* FROZEN: the positional share-link order. Never reorder or delete; new settings go in the named part instead. */
@@ -1087,6 +1120,18 @@ var WS_RESULTS=[
   {id:'chains',cap:'Chains',decimals:1,intKey:'chainInt',priceKey:'chain',skip:'chain',say:'a chain every {v} months'},   // shown per year to one decimal: 0.9 = "about every 13 months", which Apply snaps to 12
   {id:'sealant',cap:'Sealant',key:'sealant',perUnit:SEALANT_REFILL_COST,skip:'sealant',say:'${v} of sealant'}
 ];
+
+/* The saved estimate, and the one-line notice that goes with it. {total} = the yearly total on screen. */
+var ESTIMATE_STORAGE_KEY='pmrMaintenanceEstimate';
+var NOTICES={
+  restored:{text:'Restored your last estimate: {total}/yr.',action:'Start fresh'},
+  shared:{text:'Shared estimate. Any change replaces your saved one.',action:'Show mine'},
+  mine:{text:'Showing your saved estimate.'},
+  reset:{text:'Reset to defaults.',action:'Undo'},
+  worksheet:{text:'Worksheet reset.',action:'Undo'},
+  apply:{text:'Dials set from your riding.',action:'Undo'},
+  preset:{text:'Your own prices were replaced.',action:'Undo'}
+};
 
 /* Easter egg icon: Lucide "rocking-chair" (ISC licence), inline so the file stays zero-dependency. */
 var ROCKER_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rocking-chair rocker" aria-hidden="true" focusable="false"><path d="m15 13 3.708 7.416"/><path d="M3 19a15 15 0 0 0 18 0"/><path d="m3 2 3.21 9.633A2 2 0 0 0 8.109 13H18"/><path d="m9 13-3.708 7.416"/></svg>';
@@ -1124,6 +1169,8 @@ var SECTION_IDS=SECTIONS.map(function(s){ return s.id; });
   LIMITS.inflation=[0,7,1];
   LIMITS.cashView=[VIEW_ANNUAL,VIEW_CALENDAR,1];
   LIMITS.suspHours=[0,1,1];
+  D.basicH=BASIC_HOURS_CHOICES[0];
+  LIMITS.basicH=[BASIC_HOURS_CHOICES[0],BASIC_HOURS_CHOICES[1],BASIC_HOURS_CHOICES[1]-BASIC_HOURS_CHOICES[0]];   // snaps to one of the two
 })();
 var SKIP_KEYS=Object.keys(SKIPMAP);   // skip bits in the share link follow this order (matches the original link format)
 var S=Object.assign({},D);            // live state
@@ -1254,7 +1301,7 @@ function beyondDials(sg){
    (our assumption). Ride hours = worksheet miles / average speed. */
 function rideHours(){ return suggestions().mi/S[SPEED_INPUT.id]; }
 function servicesPerYear(it){
-  var h=rideHours(), visits=Math.max(MIN_SERVICES_PER_YEAR,h/it.byHours[0].every), full=h/it.byHours[1].every;
+  var h=rideHours(), visits=Math.max(MIN_SERVICES_PER_YEAR,h/S.basicH), full=h/it.byHours[1].every;
   return {hours:h, basic:visits-full, full:full};
 }
 function visitPrices(it){
@@ -1262,6 +1309,14 @@ function visitPrices(it){
   return {basic:basic, full:Math.max(basic,S[it.byHours[1].id])};   // a full service is never priced below a basic one
 }
 function costByHours(it){ var n=servicesPerYear(it), p=visitPrices(it); return n.basic*p.basic+n.full*p.full; }
+// The preset all six per-visit sliders currently match, or null once the visitor has set their own.
+function currentPreset(){
+  return PRICE_PRESETS.filter(function(pre){
+    return ITEMS.every(function(it){ return (it.byHours||[]).every(function(b){ return S[b.id]===b[pre.id]; }); });
+  })[0]||null;
+}
+// Service clocks: with ride-hours pricing on, the basic ones run at the interval the visitor chose.
+function clockHours(c){ return c.basic && S.suspHours?S.basicH:c.hours; }
 
 /* lineItems() is the ONE place a line item's yearly cost is computed. The totals, the gauge, the breakdown bar,
    the "$/yr equiv." lines and the 5-year chart all read it, so none of them can drift apart.
@@ -1431,6 +1486,15 @@ function scheduleHTML(){
       '<button type="button" class="seg-btn" data-susp="1">By ride hours</button>'+
     '</div>'+
     '<p class="susp-read" id="susp-read"></p>'+
+    '<div class="susp-opts" id="susp-opts">'+   // ride hours only
+      '<span class="susp-opt" id="lbl-who">Who does the work</span>'+
+      '<div class="seg" role="group" aria-labelledby="lbl-who">'+PRICE_PRESETS.map(function(p){
+        return '<button type="button" class="seg-btn" data-who="'+p.id+'">'+esc(p.label)+'</button>'; }).join('')+'</div>'+
+      '<span class="susp-opt" id="lbl-often">Basic service every</span>'+
+      '<div class="seg" role="group" aria-labelledby="lbl-often">'+BASIC_HOURS_CHOICES.map(function(h,i){
+        return '<button type="button" class="seg-btn" data-basic="'+h+'">'+h+' h'+(i?'':' (maker)')+'</button>'; }).join('')+'</div>'+
+    '</div>'+
+    '<p class="ws-note" id="susp-stretch"></p>'+
     sliderHTML({id:SPEED_INPUT.id,label:SPEED_INPUT.label,unit:SPEED_INPUT.unit,sub:'sets ride hours'})+
     '<p class="ws-note" id="susp-src"></p>'+
     '<div class="susp-sheet" id="susp-sheet"></div>'+   // paper only: the price sliders as a small table
@@ -1543,6 +1607,64 @@ function update(){
   renderSchedule();
   renderProjection();
   renderSeason();
+  persist();
+}
+
+// ── Saved estimate + undo ──────────────────────────────────────────────────
+/* The visitor's estimate is remembered on their own device as only what differs from the defaults, so a later price
+   update still reaches everything they never touched. This stretches "localStorage is for preferences": the tool never
+   needs it (every call is try/catch, and blocked storage just means nothing is remembered). */
+var lastEstimate=null;   // null until the page has loaded, so loading a page never writes
+var noticeRun=null;      // what the notice's button does
+function estimateString(){
+  var set={}; Object.keys(D).forEach(function(k){ if(S[k]!==D[k]) set[k]=S[k]; });
+  var skip=SKIP_KEYS.filter(function(k){ return SKIP[k]; });
+  return Object.keys(set).length||skip.length?JSON.stringify({v:1,set:set,skip:skip}):'';
+}
+function readSaved(){
+  try{ var o=JSON.parse(localStorage.getItem(ESTIMATE_STORAGE_KEY)); return o&&o.v===1&&o.set?o:null; }catch(err){ return null; }
+}
+function clearState(){ Object.assign(S,D); Object.keys(SKIP).forEach(function(k){ SKIP[k]=false; }); }
+function useSaved(o){
+  clearState();
+  Object.keys(o.set).forEach(function(k){
+    if(!Object.prototype.hasOwnProperty.call(D,k)) return;   // a setting that no longer exists
+    if(typeof D[k]==='boolean') S[k]=o.set[k]===true;
+    else if(isFinite(Number(o.set[k]))) applyValue(k,Number(o.set[k]));
+  });
+  (o.skip||[]).forEach(function(k){ if(SKIP_KEYS.indexOf(k)>=0) SKIP[k]=true; });
+}
+function persist(){
+  if(lastEstimate===null) return;
+  var now=estimateString();
+  if(now===lastEstimate) return;   // nothing changed, so opening a friend's link on its own never overwrites yours
+  lastEstimate=now;
+  try{ if(now) localStorage.setItem(ESTIMATE_STORAGE_KEY,now); else localStorage.removeItem(ESTIMATE_STORAGE_KEY); }catch(err){}
+  hideNotice();   // whatever it offered is about the estimate as it was before this change
+}
+function showNotice(id,run){
+  var n=NOTICES[id], total=money(sum(lineItems().map(function(l){ return l.annual; })));
+  el('notice').innerHTML='<span>'+esc(n.text.replace('{total}',total))+'</span>'+
+    (n.action?'<button type="button" class="notice-btn" id="notice-act">'+esc(n.action)+'</button>':'')+
+    '<button type="button" class="notice-x" id="notice-x" aria-label="Dismiss">&#215;</button>';
+  noticeRun=run||null;
+}
+function hideNotice(){ el('notice').innerHTML=''; noticeRun=null; }
+function snapshot(){ return {s:Object.assign({},S),skip:Object.assign({},SKIP),sig:estimateString()}; }
+// After an action that overwrote dials: offer the way back, unless nothing actually changed.
+function offerUndo(id,before,focusBack){
+  if(estimateString()===before.sig) return;
+  showNotice(id,function(){
+    clearState(); Object.assign(S,before.s); Object.assign(SKIP,before.skip);
+    syncControls(); update();
+    if(focusBack) focusBack.focus({preventScroll:true});   // the Undo button just vanished; don't drop keyboard users at the top
+  });
+}
+function resetAll(){
+  var before=snapshot();
+  clearState(); stopSeason(); seasonWeek=SEASON_START_WEEK; calYear=null;
+  syncControls(); update();
+  offerUndo('reset',before,el('btn-reset'));
 }
 
 /* The schedule switch: which price sliders show, and what each choice costs. */
@@ -1556,6 +1678,7 @@ function renderSchedule(){
     it.byHours.forEach(function(b,i){
       var times=i?n.full:n.basic;
       el('item-'+b.id).hidden=!on;
+      if(!i) el('item-'+b.id).querySelector('.badge').textContent='Every '+S.basicH+' h';
       showValue(b.id,'$',S[b.id]);
       // visitPrices() never counts a full service below a basic one: say so when the slider shows less than is counted
       var floored=i && p.full>S[b.id];
@@ -1565,27 +1688,37 @@ function renderSchedule(){
   document.querySelectorAll('[data-susp]').forEach(function(b){ b.setAttribute('aria-pressed',Number(b.dataset.susp)===S.suspHours); });
   showValue(SPEED_INPUT.id,SPEED_INPUT.unit,S[SPEED_INPUT.id]);
 
-  var due=Math.floor(hours/SERVICE_MINOR_H+1e-9), text='Suspension and dropper service are skipped.';
+  var preset=currentPreset()||PRICE_PRESETS[0];
+  el('susp-opts').hidden=!on;
+  document.querySelectorAll('[data-who]').forEach(function(b){ var p=currentPreset(); b.setAttribute('aria-pressed',!!p && p.id===b.dataset.who); });
+  document.querySelectorAll('[data-basic]').forEach(function(b){ b.setAttribute('aria-pressed',Number(b.dataset.basic)===S.basicH); });
+  var stretched=S.basicH!==BASIC_HOURS_CHOICES[0];
+  setText('susp-stretch',on && stretched?BASIC_STRETCH_NOTE:'');
+
+  // Once a year is counted against the maker's interval; by ride hours, against the one chosen
+  var every=on?S.basicH:SERVICE_MINOR_H, whose=on && stretched?'your ':'the maker\u2019s ';
+  var due=Math.floor(hours/every+1e-9), text='Suspension and dropper service are skipped.';
   if(live.length){
     var names=joinWords(live.map(function(it){ return shortName(it).toLowerCase(); }));
     var yearly=money(sum(live.map(function(it){ return S[it.id]; }))), hourly=money(sum(live.map(costByHours)));
-    var count=due>1?'That is '+due+' services'+(live.length>1?' each':'')+' at the maker\u2019s '+SERVICE_MINOR_H+' h interval'
-            :due===1?'One '+SERVICE_MINOR_H+' h service falls due'
-            :'That is under one '+SERVICE_MINOR_H+' h interval, so one visit a year is budgeted';
+    var count=due>1?'That is '+due+' services'+(live.length>1?' each':'')+' at '+whose+every+' h interval'
+            :due===1?'One '+every+' h service falls due'
+            :'That is under one '+every+' h interval, so one visit a year is budgeted';
     text='About <strong>'+Math.round(hours)+' ride hours</strong> a season. '+count+'. '+
       (on?'By ride hours, '+names+' cost <strong>'+hourly+'/yr</strong> (once a year: '+yearly+').'
-         :(due>1?'Once a year budgets one. ':'')+'By ride hours, '+names+' would cost <strong>'+hourly+'/yr</strong> instead of '+yearly+'.');
+         :(due>1?'Once a year budgets one. ':'')+'By ride hours'+(stretched?', servicing every '+S.basicH+' h':'')+', '+names+' would cost <strong>'+hourly+'/yr</strong> instead of '+yearly+'.');
   }
   setHTML('susp-read',text);
-  setText('susp-src',on?SERVICE_PRICE_NOTE:'');
+  setText('susp-src',on?preset.note:'');
   document.querySelectorAll('.susp-item').forEach(function(w){ w.classList.toggle('hourly',on); });
   setHTML('susp-sheet',on?'<table><thead><tr><th scope="col">By ride hours</th><th scope="col">Basic</th><th scope="col">Full</th><th scope="col">Per year</th></tr></thead><tbody>'+
     items.map(function(it){
       var n=servicesPerYear(it), p=visitPrices(it);
       function cell(price,times,every){ return '<td>'+money(price)+' \u00d7 '+times.toFixed(1)+' <small>('+every+' h)</small></td>'; }
-      return '<tr><th scope="row">'+esc(shortName(it))+'</th>'+cell(p.basic,n.basic,it.byHours[0].every)+cell(p.full,n.full,it.byHours[1].every)+
+      return '<tr><th scope="row">'+esc(shortName(it))+'</th>'+cell(p.basic,n.basic,S.basicH)+cell(p.full,n.full,it.byHours[1].every)+
         '<td>'+(isSkipped(it)?'skipped':money(costByHours(it)))+'</td></tr>';
-    }).join('')+'</tbody></table><p class="ws-note">'+Math.round(hours)+' ride hours a season at '+S[SPEED_INPUT.id]+' mph. '+esc(SERVICE_PRICE_SHORT)+'</p>':'');
+    }).join('')+'</tbody></table><p class="ws-note">'+Math.round(hours)+' ride hours a season at '+S[SPEED_INPUT.id]+' mph. '+esc(preset.short)+
+    (stretched?' A 100 h basic interval is past RockShox\u2019s 50 h for most parts.':'')+'</p>':'');
 }
 
 
@@ -1806,7 +1939,7 @@ function seasonPlan(){
     if(l.annual<=0) return;
     total+=l.annual;
     if(l.hourly){   // paid as each interval comes due; the part-interval left over is set aside
-      var h=rideHours(), gap=l.it.byHours[0].every, full=l.it.byHours[1].every, due=Math.floor(h/gap+1e-9), p=visitPrices(l.it), paid=0;
+      var h=rideHours(), gap=S.basicH, full=l.it.byHours[1].every, due=Math.floor(h/gap+1e-9), p=visitPrices(l.it), paid=0;
       if(!due){ events.push({w:0,v:l.annual}); return; }
       for(var j=1;j<=due;j++){
         var v=(j*gap)%full?p.basic:p.full;
@@ -1861,7 +1994,7 @@ function renderSeason(){
   svg+='<path d="'+d+'L'+X(WEEKS_PER_SEASON)+' '+Y(0)+'Z" fill="#E0F2FE"/><path d="'+d+'" fill="none" stroke="#0E7490" stroke-width="2" stroke-linejoin="round"/>';
 
   var marked=SERVICE_CLOCKS.filter(function(c){ return c.mark && !c.skips.every(function(k){ return SKIP[k]; }); })[0];
-  var due=marked?hours/marked.hours:0;   // services due per season
+  var due=marked?hours/clockHours(marked):0;   // services due per season
   var crowded=due*SN_MARK_GAP>seasonW-SN_L-SN_R;
   if(!crowded) for(var n=1;n<=due+1e-9;n++) svg+='<path d="M'+X(n/due*WEEKS_PER_SEASON)+' '+(SN_B+2)+'l-4 7h8z" fill="#B42318"/>';
   [0,1,2,3].forEach(function(i){
@@ -1885,15 +2018,16 @@ function renderSeason(){
                             :'&#9650; '+esc(clockLabel(marked).toLowerCase())+' due, by the maker&#8217;s hours. ';
   setHTML('season-key',dueKey+
     miles.toLocaleString('en-US')+' equivalent trail miles at '+S[SPEED_INPUT.id]+' mph is about '+Math.round(hours)+' ride hours a season. Change the speed under Suspension &amp; Pivots.');
-  setText('season-note',(S.suspHours?SEASON_NOTE_HOURS:SEASON_NOTE_YEARLY)+' '+SEASON_NOTE_CLOCKS);
+  setText('season-note',(S.suspHours?SEASON_NOTE_HOURS:SEASON_NOTE_YEARLY)+' '+
+    (S.suspHours && S.basicH!==BASIC_HOURS_CHOICES[0]?SEASON_NOTE_STRETCHED:SEASON_NOTE_CLOCKS));
 
   var done=Math.round(hours*w/WEEKS_PER_SEASON);
   var meters=SERVICE_CLOCKS.map(function(c){
     var label=clockLabel(c);
     if(c.skips.every(function(k){ return SKIP[k]; })) return meterHTML(label,0,'skipped');
     if(S.suspHours){   // serviced on schedule, so the clock restarts each time
-      var times=Math.floor(done/c.hours), since=done-times*c.hours;
-      return meterHTML(label,1-since/c.hours,(c.hours-since)+' h left'+(times?' \u00b7 serviced '+times+'\u00d7':''));
+      var gap=clockHours(c), times=Math.floor(done/gap), since=done-times*gap;
+      return meterHTML(label,1-since/gap,(gap-since)+' h left'+(times?' \u00b7 serviced '+times+'\u00d7':''));
     }
     return done<=c.hours ? meterHTML(label,1-done/c.hours,(c.hours-done)+' h left')
                          : meterHTML(label,0,'overdue by '+(done-c.hours)+' h',true);
@@ -2080,7 +2214,7 @@ document.addEventListener('keydown', function(e){
 
 function applyWorksheet(stay){
   // All five worksheet results land on a dial. Each is clamped to its slider's range (see LIMITS).
-  var sg=lastSuggestions||suggestions();
+  var sg=lastSuggestions||suggestions(), before=snapshot();
   WS_RESULTS.forEach(function(r){
     if(stay && r.skip && SKIP[r.skip]) return;   // from Ride your season: what you skipped stays skipped
     if(r.intKey) S[r.intKey]=nearestInterval(12/sg[r.id],INTERVALS_OF[r.intKey]);   // chains/yr -> replacement interval in months
@@ -2088,6 +2222,7 @@ function applyWorksheet(stay){
     if(r.skip && SKIP[r.skip]) SKIP[r.skip]=false;                           // a skipped item would zero the freshly applied number
   });
   syncControls(); update();
+  offerUndo('apply',before,stay?el('season-week'):document.querySelector('details.ws summary'));
   if(stay) return;   // applied from Ride your season: keep the panel in view
   var ws=document.querySelector('details.ws'); if(ws) ws.open=false;
   var reduceMotion=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2099,6 +2234,10 @@ document.addEventListener('click', function(e){
 
   // Game over overlay: tap anywhere to dismiss
   if(c('#go-overlay')){ dismissGameOver(); return; }
+
+  // Saved-estimate / undo notice
+  if(c('#notice-x')){ hideNotice(); return; }
+  if(c('#notice-act')){ var run=noticeRun; hideNotice(); if(run) run(); return; }
 
   // Skip chips
   var skipBtn=c('[data-skip]');
@@ -2144,6 +2283,18 @@ document.addEventListener('click', function(e){
   var sm=c('[data-susp]');
   if(sm){ S.suspHours=Number(sm.dataset.susp); update(); return; }
 
+  // Ride hours: who does the work (sets all six prices), and how often the basic service happens
+  var who=c('[data-who]');
+  if(who){
+    var custom=!currentPreset(), before=snapshot(), key=who.dataset.who;
+    ITEMS.forEach(function(it){ (it.byHours||[]).forEach(function(b){ S[b.id]=b[key]; }); });
+    syncControls(); update();
+    if(custom) offerUndo('preset',before,who);
+    return;
+  }
+  var often=c('[data-basic]');
+  if(often){ S.basicH=Number(often.dataset.basic); update(); return; }
+
   if(c('#btn-apply')){ applyWorksheet(); return; }
   if(c('#btn-apply-season')){ applyWorksheet(true); el('season-week').focus({preventScroll:true}); return; }
   if(c('#season-play')){ playSeason(); return; }
@@ -2154,17 +2305,13 @@ document.addEventListener('click', function(e){
 
   // Reset the worksheet only: its sliders go back to defaults; the cost dials are left alone
   if(c('#btn-ws-reset')){
+    var was=snapshot();
     WS_INPUTS.forEach(function(w){ S[w.id]=D[w.id]; });
-    syncControls(); update(); return;
+    syncControls(); update(); offerUndo('worksheet',was,el('btn-ws-reset')); return;
   }
 
   // Reset everything
-  if(c('#btn-reset')){
-    Object.assign(S,D);
-    Object.keys(SKIP).forEach(function(k){ SKIP[k]=false; });
-    stopSeason(); seasonWeek=SEASON_START_WEEK; calYear=null;
-    syncControls(); update();
-  }
+  if(c('#btn-reset')) resetAll();
 });
 
 // Chart tooltip wiring
@@ -2233,6 +2380,12 @@ function readSharedState(){
 }
 function namedKeys(){ return Object.keys(D).filter(function(k){ return LEGACY_STATE_KEYS.indexOf(k)<0 && k!=='batteryOn'; }); }
 
+// One value from outside (a link, a saved estimate): interval badges accept only their own list; dials are clamped + snapped.
+function applyValue(k,n){
+  if(INTERVAL_KEYS.indexOf(k)>=0){ if(INTERVALS_OF[k].indexOf(n)>=0) S[k]=n; }
+  else S[k]=clampKey(k,n);
+}
+
 function loadFromURL(){
   var v=readSharedState();
   if(!v) return;
@@ -2242,8 +2395,7 @@ function loadFromURL(){
     if(vals[i]===undefined || vals[i]==='') return;
     var n=Number(vals[i]);
     if(!isFinite(n)) return;                                  // junk like "abc" -> keep the default instead of $NaN
-    if(INTERVAL_KEYS.indexOf(k)>=0){ if(INTERVALS_OF[k].indexOf(n)>=0) S[k]=n; }   // interval badges accept only their own list
-    else S[k]=clampKey(k,n);                                  // dials are clamped + snapped to their slider
+    applyValue(k,n);
   });
   if(parts[1]==='1') S.batteryOn=true;
   var skipBits=parts[2]||'';
@@ -2252,7 +2404,7 @@ function loadFromURL(){
     var named=namedKeys();
     parts[3].split(',').forEach(function(pair){
       var kv=pair.split(':'), n=Number(kv[1]);
-      if(named.indexOf(kv[0])>=0 && isFinite(n)) S[kv[0]]=clampKey(kv[0],n);
+      if(named.indexOf(kv[0])>=0 && isFinite(n)) applyValue(kv[0],n);
     });
   }
 }
@@ -2391,12 +2543,19 @@ stampPrintDate();
 
 // ── Init ───────────────────────────────────────────────────────────────────
 (function(){ var saved=null; try{ saved=localStorage.getItem(THEME_STORAGE_KEY); }catch(err){} applyTheme(themeIndex(saved)>=0?saved:DEFAULT_THEME,false); })();
+var savedEstimate=readSaved(), savedAs='', fromLink=!!readSharedState();
+if(savedEstimate){ useSaved(savedEstimate); savedAs=estimateString(); if(fromLink) clearState(); }
 loadFromURL();
 build();
 initPanels();
 initGauge();
 syncControls();
 update();
+lastEstimate=estimateString();
+if(savedAs && !fromLink) showNotice('restored',resetAll);
+else if(savedAs && lastEstimate!==savedAs) showNotice('shared',function(){
+  useSaved(savedEstimate); lastEstimate=estimateString(); syncControls(); update(); showNotice('mine');
+});
 syncSticky();   // a reload can restore a scrolled position
 </script>
 <div class="pmr-license"><p>&copy; 2026 <a href="https://www.postmillenniumrenaissance.com/" target="_top">Post Millennium Renaissance</a>. All rights reserved. Patent documents and third-party images are not covered.</p></div>
