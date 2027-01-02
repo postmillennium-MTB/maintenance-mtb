@@ -946,6 +946,7 @@ var PRICE_PRESETS=[
 /* "How often": ride hours between basic services (regular, for the dropper). Full services do not move. The first
    choice is the maker's figure and the default; the second is what many riders actually do. */
 var BASIC_HOURS_CHOICES=[50,100];
+var BASIC_STRETCH_SHORT='A 100 h basic interval is past RockShox\u2019s 50 h for most parts.';   // printed
 var BASIC_STRETCH_NOTE='100 h is past RockShox\u2019s 50 h maximum for fork lowers and for most air cans and Reverb droppers (newer Vivid and Super Deluxe air cans and the AXS B1 post allow it).';
 var SEASON_NOTE_YEARLY='Suspension service, unless you skip it, is budgeted once a year, before week 1.';
 var SEASON_NOTE_HOURS='Fork, shock and dropper services are paid as each interval comes due.';
@@ -1123,6 +1124,7 @@ var WS_RESULTS=[
 
 /* The saved estimate, and the one-line notice that goes with it. {total} = the yearly total on screen. */
 var ESTIMATE_STORAGE_KEY='pmrMaintenanceEstimate';
+var VIEW_ONLY_KEYS=['cashView'];   // how the numbers are shown, not what they are: not saved, and switching it is not "a change"
 var NOTICES={
   restored:{text:'Restored your last estimate: {total}/yr.',action:'Start fresh'},
   shared:{text:'Shared estimate. Any change replaces your saved one.',action:'Show mine'},
@@ -1617,7 +1619,7 @@ function update(){
 var lastEstimate=null;   // null until the page has loaded, so loading a page never writes
 var noticeRun=null;      // what the notice's button does
 function estimateString(){
-  var set={}; Object.keys(D).forEach(function(k){ if(S[k]!==D[k]) set[k]=S[k]; });
+  var set={}; Object.keys(D).forEach(function(k){ if(S[k]!==D[k] && VIEW_ONLY_KEYS.indexOf(k)<0) set[k]=S[k]; });
   var skip=SKIP_KEYS.filter(function(k){ return SKIP[k]; });
   return Object.keys(set).length||skip.length?JSON.stringify({v:1,set:set,skip:skip}):'';
 }
@@ -1632,14 +1634,18 @@ function useSaved(o){
     if(typeof D[k]==='boolean') S[k]=o.set[k]===true;
     else if(isFinite(Number(o.set[k]))) applyValue(k,Number(o.set[k]));
   });
-  (o.skip||[]).forEach(function(k){ if(SKIP_KEYS.indexOf(k)>=0) SKIP[k]=true; });
+  (Array.isArray(o.skip)?o.skip:[]).forEach(function(k){ if(SKIP_KEYS.indexOf(k)>=0) SKIP[k]=true; });
+}
+function readStored(){ try{ return localStorage.getItem(ESTIMATE_STORAGE_KEY); }catch(err){ return null; } }
+function writeStored(text){
+  try{ if(text) localStorage.setItem(ESTIMATE_STORAGE_KEY,text); else localStorage.removeItem(ESTIMATE_STORAGE_KEY); }catch(err){}
 }
 function persist(){
   if(lastEstimate===null) return;
   var now=estimateString();
   if(now===lastEstimate) return;   // nothing changed, so opening a friend's link on its own never overwrites yours
   lastEstimate=now;
-  try{ if(now) localStorage.setItem(ESTIMATE_STORAGE_KEY,now); else localStorage.removeItem(ESTIMATE_STORAGE_KEY); }catch(err){}
+  writeStored(now);
   hideNotice();   // whatever it offered is about the estimate as it was before this change
 }
 function showNotice(id,run){
@@ -1650,13 +1656,14 @@ function showNotice(id,run){
   noticeRun=run||null;
 }
 function hideNotice(){ el('notice').innerHTML=''; noticeRun=null; }
-function snapshot(){ return {s:Object.assign({},S),skip:Object.assign({},SKIP),sig:estimateString()}; }
+function snapshot(){ return {s:Object.assign({},S),skip:Object.assign({},SKIP),sig:estimateString(),stored:readStored()}; }
 // After an action that overwrote dials: offer the way back, unless nothing actually changed.
 function offerUndo(id,before,focusBack){
   if(estimateString()===before.sig) return;
   showNotice(id,function(){
     clearState(); Object.assign(S,before.s); Object.assign(SKIP,before.skip);
     syncControls(); update();
+    writeStored(before.stored);
     if(focusBack) focusBack.focus({preventScroll:true});   // the Undo button just vanished; don't drop keyboard users at the top
   });
 }
@@ -1718,7 +1725,7 @@ function renderSchedule(){
       return '<tr><th scope="row">'+esc(shortName(it))+'</th>'+cell(p.basic,n.basic,S.basicH)+cell(p.full,n.full,it.byHours[1].every)+
         '<td>'+(isSkipped(it)?'skipped':money(costByHours(it)))+'</td></tr>';
     }).join('')+'</tbody></table><p class="ws-note">'+Math.round(hours)+' ride hours a season at '+S[SPEED_INPUT.id]+' mph. '+esc(preset.short)+
-    (stretched?' A 100 h basic interval is past RockShox\u2019s 50 h for most parts.':'')+'</p>':'');
+    (stretched?' '+esc(BASIC_STRETCH_SHORT):'')+'</p>':'');
 }
 
 
@@ -1995,6 +2002,7 @@ function renderSeason(){
 
   var marked=SERVICE_CLOCKS.filter(function(c){ return c.mark && !c.skips.every(function(k){ return SKIP[k]; }); })[0];
   var due=marked?hours/clockHours(marked):0;   // services due per season
+  var bySource=marked && clockHours(marked)!==marked.hours?'at your interval':'by the maker&#8217;s hours';
   var crowded=due*SN_MARK_GAP>seasonW-SN_L-SN_R;
   if(!crowded) for(var n=1;n<=due+1e-9;n++) svg+='<path d="M'+X(n/due*WEEKS_PER_SEASON)+' '+(SN_B+2)+'l-4 7h8z" fill="#B42318"/>';
   [0,1,2,3].forEach(function(i){
@@ -2014,8 +2022,8 @@ function renderSeason(){
   setHTML('season-num',money(spent)+' <small>of '+money(plan.total)+'</small>');
   var slider=el('season-week'); slider.value=w;
   slider.setAttribute('aria-valuetext','week '+w+' of '+WEEKS_PER_SEASON+', '+money(spent));
-  var dueKey=due<1?'':crowded?esc(clockLabel(marked))+': due '+Math.floor(due)+' times a season, by the maker&#8217;s hours. '
-                            :'&#9650; '+esc(clockLabel(marked).toLowerCase())+' due, by the maker&#8217;s hours. ';
+  var dueKey=due<1?'':crowded?esc(clockLabel(marked))+': due '+Math.floor(due)+' times a season, '+bySource+'. '
+                            :'&#9650; '+esc(clockLabel(marked).toLowerCase())+' due, '+bySource+'. ';
   setHTML('season-key',dueKey+
     miles.toLocaleString('en-US')+' equivalent trail miles at '+S[SPEED_INPUT.id]+' mph is about '+Math.round(hours)+' ride hours a season. Change the speed under Suspension &amp; Pivots.');
   setText('season-note',(S.suspHours?SEASON_NOTE_HOURS:SEASON_NOTE_YEARLY)+' '+
