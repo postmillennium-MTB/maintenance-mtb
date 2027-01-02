@@ -13,16 +13,17 @@ Live: [postmillennium-mtb.github.io/maintenance-mtb](https://postmillennium-mtb.
 
 - **Cost dials** for every major service category — suspension, drivetrain, consumables, and ancillary
 - **Clickable interval badges** on chain, cassette, chainring and pivot bearings to cycle between 12 / 24 / 36 month replacement schedules (the chain also offers 4 and 6 months)
+- **Service schedule switch** — budget fork, shock and dropper service **Once a year** (default) or **By ride hours** (details below)
 - **Annualized math** — every line item is converted to a per-year cost regardless of its service interval, so the grand total is always apples-to-apples
 - **Semicircle gauge** showing Budget / Typical / Premium zones at a glance, with a tick and dollar value at each zone edge ($1,280 and $2,050, derived from `ZONES`, `GMIN` and `GMAX`), with the yearly and monthly totals inside the dial
 - **"Where it goes" breakdown bar** showing the proportion of spend across four categories
 - **5-year outlook** — projected spend per year as **Cash timing** or **Annualized** stacked bars, or as a replacement **Calendar** showing which part is bought in which year, with a 0–7% inflation dropdown (details below)
 - **Ride your season** — a week-by-week view of one season: spend climbing, parts wearing out and suspension service clocks (details below)
 - **Ride Worksheet** — a collapsible section with its own **Reset worksheet to defaults** button (it leaves the cost dials alone), where you enter your riding volume (XC rides/week, miles/ride, enduro rides, and bike park days, which can be 0) and the tool suggests how many tires, brake pad sets, rotors, chains per year, and sealant refills you're likely to burn through per year
-- **Apply to dials** button — pushes all five worksheet suggestions into the dials: tire / pad / rotor quantities, the sealant dial (refills × $25), and the chain interval (chains/yr snapped to 4 / 6 / 12 / 24 / 36 months). Each value is clamped to its dial's range (max 7 tires, 12 pad sets, 4 rotors)
+- **Apply to dials** button — pushes all five worksheet suggestions into the dials: tire / pad / rotor quantities, the sealant dial (refills × $25), and the chain interval (chains/yr snapped to 4 / 6 / 12 / 24 / 36 months). Each value is clamped to its dial's range (max 16 tires, 20 pad sets, 4 rotors, $200 of sealant), and the worksheet and season panel say when a suggestion does not fit and what that leaves out
 - **Compact / regular view** — a link next to "Collapse all panels" switches density. Compact (default on screens up to 640px wide) trims padding, makes the chips 32px and the sliders 28px tall, and puts the chips on the label line when they fit; regular (default on larger screens) keeps the roomier 40px+ touch targets. The choice is saved only when you tap the link; otherwise it follows the screen width. Printing is unaffected
 - **Sticky total** — once the dial scrolls out of view, a slim bar at the top shows the yearly and monthly totals, the zone name and a miniature of the breakdown bar, so you can see what a slider changes. Hidden on the printout
-- **Collapsible panels** — tap a panel heading (Where it goes, 5-year outlook, Ride your season, Suspension & Pivots, Drivetrain, Ongoing Consumables, Ancillary) to collapse it; a collapsed panel still shows its yearly total. "Collapse all panels" / "Expand all panels" sits under the dial for quick navigation on a phone. Panels start open on every visit, and printing always shows everything
+- **Collapsible panels** — tap a panel heading (Where it goes, 5-year outlook, Ride your season, Suspension & Pivots, Drivetrain, Ongoing Consumables, Ancillary) to collapse it; a collapsed panel still shows its yearly total. "Collapse all panels" / "Expand all panels" sits under the dial for quick navigation on a phone. Panels start open on every visit, except Ride your season on screens up to 640px wide; printing always shows everything
 - **Share and print icons** — Lucide paper-plane (share) and printer icon buttons sit under the PMR badge at the top, 36px with a 42px tap area, named by `aria-label` and hidden on the printout
 - **Share sheet** — the paper-plane button opens a per-ride receipt with **Copy link** and **Share image** (**Save image** where the browser cannot share files). See *Per-ride receipt* below
 - **Share link** — **Copy link** copies postmillenniumrenaissance.com/maintenance/ with your settings in the URL hash (`#s=…`), including the 5-year outlook view and riding speed. Links in the old `?s=` format still load. Malformed values fall back to defaults and out-of-range values are clamped
@@ -57,7 +58,7 @@ All costs are in USD. Ranges reflect the realistic spread across budget and prem
 | Chainring | $20–$100 | $45 | 36 months |
 | Battery wear & tear | $25/yr | off | Annual (toggle) |
 | Chain lube or wax | $30–$100 | $50 | Annual |
-| Tubeless sealant | $25–$100 | $50 | Annual* |
+| Tubeless sealant | $25–$200 | $50 | Annual* |
 | Tire (each) | $50–$110 | $75 | Per unit, 3 a year |
 | Brake pads (per set) | $15–$50 | $25 | Per unit, 4 sets a year |
 | Brake rotor (each) | $20–$100 | $50 | Per unit, 1 a year |
@@ -68,6 +69,34 @@ All costs are in USD. Ranges reflect the realistic spread across budget and prem
 **Default grand total at baseline settings: $1,138/yr (~$95/mo)**
 
 The default dials match the default rider in the Ride Worksheet below (chain interval, tires, pad sets, rotors, sealant). If you change a worksheet default or a wear constant, re-match them in `ITEMS`.
+
+---
+
+## Service by ride hours
+
+The switch in Suspension & Pivots replaces the three yearly dials (fork, shock, dropper) with a price per visit. Ride hours are the worksheet's equivalent trail miles ÷ average speed (default 8 mph, our assumption): about 215 hours at the defaults.
+
+| Part | Regular service | Full service |
+|---|---|---|
+| Fork | $130 every 50 h | $260 every 200 h |
+| Rear shock | $95 every 50 h | $200 every 200 h |
+| Dropper | $85 every 50 h | $205 complete rebuild every 600 h |
+
+A full service takes the place of the regular one due at the same time, there is at least one visit a year, and a full service is never priced below a regular one (all three are our assumptions). Kit names also carry time limits (1 year for fork and shock, 2 years for the dropper); the tool counts hours only.
+
+At the default riding this is **$1,625 a year against $360 once a year**, which moves the total from $1,138 to $2,402. Set every price to the kit alone (do-it-yourself) and it is about $474, for a total of $1,251.
+
+**Price sources**, checked January 2027. Labor is the posted list rate, parts not included:
+
+| Labor | [Golden Bike Shop](https://www.goldenbikeshop.com/articles/suspension-workshop-pg211.htm) | [Wheat Ridge Cyclery](https://www.wheatridgecyclery.com/articles/bike-maintenance-services-pg146.htm) |
+|---|---|---|
+| Fork 50 h / 200 h | $100 / $145 | $100 / $225 |
+| Rear shock 50 h / 200 h | $55 / $135 | $75 / $175 (inline; piggyback $225) |
+| Dropper regular / full | $55 / $110 | not listed |
+
+Fork and shock use the average of the two shops; the dropper uses Golden (which quotes its full dropper service at 200 h; the 600 h rebuild interval is the Reverb figure). Wheat Ridge was advertising 20% off suspension service; list prices are used. RockShox kits at online retail (Worldwide Cyclery, The Lost Co): fork ~$30 / ~$75, shock ~$30 / ~$45, dropper ~$30 / ~$95. Kits vary widely by model.
+
+To change the defaults: the `byHours` prices on the three `ITEMS` entries, `DROPPER_REBUILD_H`, or `DEFAULT_SUSP_HOURS` to open on ride hours.
 
 ---
 
@@ -136,7 +165,7 @@ Only page chrome changes. Cards, controls and every chart / gauge color are the 
 The headline number is **annualized**: a $175 cassette on a 24-month interval counts as $87.50 a year. Real cash is lumpier, so the chart shows both views of the next five years:
 
 - **Calendar**: the cash-timing view as a table, one row per part bought outright (a boxed figure is a purchase) plus the costs spread through the year (underlined). Tap a year to see what comes due. It reads the same `projection()` as the bars, so the year totals always match. Screen only: paper prints the bar chart
-- **Cash timing** (default): a part is bought when its interval ends. With every part new today, a 24-month cassette lands in years 2 and 4, a 36-month chainring in year 3, and annual items (services, the chain) every year. Consumables, tires/pads/rotors and the battery reserve are spread evenly. The callout names the peak year and the monthly set-aside: the smallest level amount that is never behind at any year-end, rounded up (the maximum over years *n* of cumulative spend ÷ 12*n*). Anything already overdue is listed separately as "Overdue now" and left out of the monthly figure.
+- **Cash timing** (default): a part is bought when its interval ends (services budgeted by ride hours are spread evenly instead). With every part new today, a 24-month cassette lands in years 2 and 4, a 36-month chainring in year 3, and annual items (services, the chain) every year. Consumables, tires/pads/rotors and the battery reserve are spread evenly. The callout names the peak year and the monthly set-aside: the smallest level amount that is never behind at any year-end, rounded up (the maximum over years *n* of cumulative spend ÷ 12*n*). Anything already overdue is listed separately as "Overdue now" and left out of the monthly figure.
 - **Annualized**: every year carries each part's yearly share (a flat run-rate).
 - **Inflation**: 0–7% per year (default 3%). Year 1 is at today's prices; year *n* is multiplied by (1 + rate)^(n−1).
 - **Advanced: months since last replaced** (inside the card): per-part ages from 0–36 months. The first purchase is then due at *interval − age* months; a part already past its interval is replaced now (counted once, in year 1). Default is 0 (new today).
@@ -155,13 +184,13 @@ One season is one year of the dials laid over `WEEKS_PER_SEASON` (30) weeks, so 
 
 **How the money lands** (set per item with `season` in `ITEMS`):
 
-- `start`: fork, shock and dropper service are paid before week 1
+- `start`: fork, shock and dropper service are paid before week 1 (by ride hours, each is paid as its interval comes due)
 - `wear`: a part is bought each time it wears out, at the dial's quantity or interval (4 pad sets = one every 7.5 weeks; sealant is one refill per `SEALANT_REFILL_COST`)
 - everything else, and anything replaced less than once a season, is set aside evenly
 
 **Wear meters** follow the same dial quantities; the chain meter also starts from its age under *Advanced: months since last replaced*. If they differ from what the Ride Worksheet suggests, the panel says so and offers to set the dials (skipped items stay skipped).
 
-**Suspension service clocks** are information only and do not change the money. Ride hours are worksheet mi-equivalent miles ÷ average speed (`SPEED_INPUT`, default 8 mph, our assumption; adjustable and carried in the share link). At the defaults that is about 215 hours a season. The intervals in `SERVICE_CLOCKS` come from the [SRAM / RockShox service interval chart](https://www.sram.com/globalassets/document-hierarchy/service-manuals/sramrockshox-service-interval-counter-mat.pdf) (GEN.0000000005593 Rev H): 50 hours for fork lower legs and the rear air can (100 hours on newer Super Deluxe and Vivid air cans), 200 hours for damper and spring on current forks and Deluxe / Super Deluxe shocks. These are maker's maximums; Fox publishes a different schedule.
+**Service clocks** show hours to the next service; in ride-hours mode they restart at each one. Ride hours are the worksheet's equivalent trail miles ÷ average speed (`SPEED_INPUT`, default 8 mph, our assumption; adjustable under Suspension & Pivots and carried in the share link). At the defaults that is about 215 hours a season. The intervals in `SERVICE_CLOCKS` come from the [SRAM / RockShox service interval chart](https://www.sram.com/globalassets/document-hierarchy/service-manuals/sramrockshox-service-interval-counter-mat.pdf) (GEN.0000000005593 Rev H): 50 hours for fork lower legs and the rear air can (100 hours on newer Super Deluxe and Vivid air cans), 200 hours for damper and spring on current forks and Deluxe / Super Deluxe shocks, and 50 hours for the dropper (older Reverbs; AXS B1 goes 300 h). These are maker's maximums; Fox publishes a different schedule.
 
 ---
 
@@ -177,6 +206,7 @@ The page has a dedicated print stylesheet (one `@media print` block at the end o
 
 What it does:
 
+- By ride hours, the price sliders print as a small table
 - Two pages, Letter or A4 (the 5-year chart prints on page 1; Ancillary tucks under Suspension to make room; the chart's controls, advanced inputs and table are screen-only, as are Ride your season, the calendar and the share sheet) (no fixed paper size is forced; margins only)
 - Prints correctly whether or not "Background graphics" is ticked (`print-color-adjust: exact`)
 - Print-only colors (`--p-*` tokens): all text at 4.8:1 or better against white, hairlines darkened so they survive a laser printer
@@ -222,7 +252,7 @@ All content lives in one contiguous data block at the top of the script, ending 
 
 | To add… | Do this |
 |---|---|
-| A line item | One entry in `ITEMS` (put it at the **end** of the array). The slider, skip chip, interval badge, totals, chart, calendar, season, receipt, "months since replaced" input and share link all derive from it. Optional: `short` (name in the calendar and receipt), `season`, `meter`. |
+| A line item | One entry in `ITEMS` (put it at the **end** of the array). The slider, skip chip, interval badge, totals, chart, calendar, season, receipt, "months since replaced" input and share link all derive from it. Optional: `short` (name in the calendar and receipt), `season`, `meter`, `byHours` (per-visit prices for the ride-hours schedule). |
 | A service clock | One entry in `SERVICE_CLOCKS`. |
 | A cost category | One entry in `SECTIONS` (name, color, print texture), then point `ITEMS` entries at it with `sec`. |
 | A worksheet input / result | One entry in `WS_INPUTS` / `WS_RESULTS` (and use it in `suggestions()`). |
