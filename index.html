@@ -54,6 +54,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="canonical" href="https://www.postmillenniumrenaissance.com/maintenance/">   <!-- search engines: the PMR page is the one to list, not this github.io frame -->
 <link rel="icon" href="favicon.ico">
 <link rel="icon" type="image/png" href="favicon-32x32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -779,13 +780,13 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
       <div class="ws-result">
         <div class="ws-result-top">
           <span class="ws-result-title">Suggested yearly replacements</span>
-          <span class="ws-miles" id="ws-miles">0 mi-equiv/yr</span>
+          <span class="ws-miles" id="ws-miles">0 equivalent trail mi/yr</span>
         </div>
         <div class="ws-grid" id="ws-grid"></div>
         <div class="ws-capped" id="ws-capped" role="status"></div>
         <button type="button" class="ws-apply" id="btn-apply">Apply to dials above &#8593;</button>
         <button type="button" class="ws-reset" id="btn-ws-reset">Reset worksheet to defaults</button>
-        <p class="ws-note">Ballpark only &#8212; based on ~800 mi rear tire life; bike-park days weighted heavier for braking and cornering load. <span class="ws-apply-note" id="ws-apply-note"></span> Tune the dials yourself after applying.</p>
+        <p class="ws-note"><span id="ws-equiv"></span> Ballpark only &#8212; based on ~800 mi rear tire life; bike-park days weighted heavier for braking and cornering load. <span class="ws-apply-note" id="ws-apply-note"></span> Tune the dials yourself after applying.</p>
       </div>
     </div>
   </details>
@@ -955,8 +956,8 @@ var THEME_STORAGE_KEY='pmrMaintenanceTheme';   // preference only: the tool work
               solid | hatch | dots | plain
    ============================================================================== */
 var SECTIONS=[
-  {id:'susp',title:'Suspension & Pivots',legend:'Suspension',sub:'Click the pivot badge to cycle 12 / 24 / 36 mo',color:'#2a78d6',texture:'solid'},
-  {id:'dt',  title:'Drivetrain',legend:'Drivetrain',sub:'Click an interval badge to change its schedule',color:'#eb6834',texture:'hatch'},
+  {id:'susp',title:'Suspension & Pivots',legend:'Suspension',sub:'Tap the pivot badge to cycle 12 / 24 / 36 mo',color:'#2a78d6',texture:'solid'},
+  {id:'dt',  title:'Drivetrain',legend:'Drivetrain',sub:'Tap an interval badge to change its schedule',color:'#eb6834',texture:'hatch'},
   {id:'on',  title:'Ongoing Consumables',legend:'Ongoing',sub:'',color:'#1baf7a',texture:'dots'},
   {id:'anc', title:'Ancillary',legend:'Ancillary',sub:'Tire plugs, quick links, UDH, etc.',color:'#6250d6',texture:'plain'}
 ];
@@ -1464,6 +1465,7 @@ function build(){
     return '<div class="ws-cell"><span class="ws-num" id="ws-'+r.id+'">-</span><span class="ws-cap">'+esc(r.cap)+'</span></div>';
   }).join('');
 
+  setText('ws-equiv','Equivalent trail miles count each park day as '+PARK_DAY_TRAIL_RIDES+' trail rides.');
   setText('ws-apply-note','Apply sets tires, pad sets, rotors, sealant (at ~$'+SEALANT_REFILL_COST+' per refill) and the chain interval; dials stop at '+
     LIMITS.tireQty[1]+' tires, '+LIMITS.padQty[1]+' pad sets, '+LIMITS.rotorQty[1]+' rotors and $'+LIMITS.sealant[1]+' of sealant.');
 
@@ -1517,7 +1519,7 @@ function update(){
 
   // Worksheet suggestions
   var sg=suggestions(); lastSuggestions=sg;
-  setText('ws-miles',sg.mi.toLocaleString()+' mi-equiv/yr');
+  setText('ws-miles',sg.mi.toLocaleString()+' equivalent trail mi/yr');
   WS_RESULTS.forEach(function(r){ setText('ws-'+r.id,r.decimals?sg[r.id].toFixed(r.decimals):sg[r.id]); });
   var over=beyondDials(sg);
   swapHTML('ws-capped',over.list.length?'&#9888; <strong>Your riding is beyond what the dials hold.</strong><br>'+over.list.map(esc).join('<br>')+
@@ -1851,7 +1853,7 @@ function renderSeason(){
   var dueKey=due<1?'':crowded?esc(marked.label)+': due '+Math.floor(due)+' times a season, by the maker&#8217;s hours. '
                             :'&#9650; '+esc(marked.label.toLowerCase())+' due, by the maker&#8217;s hours. ';
   setHTML('season-key',dueKey+
-    miles.toLocaleString('en-US')+' mi-equiv at '+S[SPEED_INPUT.id]+' mph is about '+Math.round(hours)+' ride hours a season. Change the speed under Suspension &amp; Pivots.');
+    miles.toLocaleString('en-US')+' equivalent trail miles at '+S[SPEED_INPUT.id]+' mph is about '+Math.round(hours)+' ride hours a season. Change the speed under Suspension &amp; Pivots.');
   setText('season-note',(S.suspHours?SEASON_NOTE_HOURS:SEASON_NOTE_YEARLY)+' '+SEASON_NOTE_CLOCKS);
 
   var done=Math.round(hours*w/WEEKS_PER_SEASON);
