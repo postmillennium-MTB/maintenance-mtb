@@ -298,6 +298,7 @@ details.ws[open] .panel-chev{transform:none}
 /* Saved-estimate / undo notice: one bar pinned to the bottom of the frame */
 .notice{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(.75rem + env(safe-area-inset-bottom,0px));z-index:40;width:max-content;max-width:calc(100% - 1.5rem);display:flex;align-items:center;gap:.25rem;padding:.25rem .25rem .25rem .9rem;border-radius:.75rem;background:#18181B;color:#fff;font-size:.8rem;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .notice:empty{display:none}
+@media screen{.has-notice .pmr-license{padding-bottom:5.5rem}}   /* so the last lines can be scrolled out from under the bar */
 .notice-btn,.notice-x{flex:0 0 auto;min-height:44px;border:0;background:transparent;font-family:'Space Grotesk',system-ui,sans-serif;font-weight:700;cursor:pointer}
 .notice-btn{color:#7DD3FC;font-size:.8rem;padding:0 .6rem;white-space:nowrap}
 .notice-x{color:#A1A1AA;min-width:44px;font-size:1.15rem}
@@ -544,7 +545,7 @@ dialog:not([open]){display:none}
 body{background:#fff;color:var(--p-ink);min-height:0}
 
 /* ── Chrome that is meaningless on paper ── */
-.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.susp-mode .seg,.susp-opts,#susp-stretch,.notice,.susp-mode #item-rideSpeed,.susp-read,#susp-src,.susp-item.hourly,.ws-capped-list,#ws-equiv,.tip,.chevron,.bat-egg,#go-overlay,.sticky,.season-card,.proj-cal,.sheet,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
+.reset-btn,.icon-row,.panel-tools,.panel-chev,.texture,.texture-2,.credit,.copy-tip,.ws-apply,.ws-reset,.ws-apply-note,.proj-controls,details.adv,details.proj-table,.susp-mode .seg,.susp-opts,#susp-stretch,.notice,.susp-mode #item-rideSpeed,.susp-read,#susp-src,.susp-item.hourly,#ws-equiv,.tip,.chevron,.bat-egg,#go-overlay,.sticky,.season-card,.proj-cal,.sheet,.skip-btn:not(.active){display:none!important}   /* .ws-apply-note explains a button that is hidden on paper; it also kept the footer off page 2 */
 .skip-btn.active{border:1px solid var(--p-ink2);background:#fff;color:var(--p-ink2);font-size:.75rem}
 .pmr-badge{width:44px;height:44px}
 /* Screen touch targets (40px chips, 40px-tall sliders) would bloat the page; paper doesn't need them. */
@@ -670,6 +671,11 @@ details.ws summary{padding:0 0 .5rem;list-style:none}
 .susp-sheet small{color:var(--p-muted)}
 .susp-sheet .ws-note{margin:.2rem 0;font-size:.65rem}
 .ws-capped{margin-top:.3rem;padding:.2rem .5rem}
+/* The shortfall list runs on as one small paragraph: at screen size it would cost a third page */
+.ws-capped:not(:empty){margin-top:.2rem;padding:.15rem .4rem;font-size:.64rem;line-height:1.35}
+.ws-capped-list,.ws-capped-list span{display:inline}
+.ws-capped-list span+span::before{content:'; '}
+.ws-capped-list::after{content:'. '}
 .ws-capped:not(:empty) ~ .ws-note{display:none}   /* the notice takes the ballpark line's place so the page count holds; the footer still says ballpark */
 #sec-anc .section-sub{display:none}   /* its helper line is a screen hint; hiding it is what lets this card sit on page 1 */
 .ws-rule{border-top-color:var(--p-hair)}
@@ -1654,8 +1660,9 @@ function showNotice(id,run){
     (n.action?'<button type="button" class="notice-btn" id="notice-act">'+esc(n.action)+'</button>':'')+
     '<button type="button" class="notice-x" id="notice-x" aria-label="Dismiss">&#215;</button>';
   noticeRun=run||null;
+  document.body.classList.add('has-notice');
 }
-function hideNotice(){ el('notice').innerHTML=''; noticeRun=null; }
+function hideNotice(){ el('notice').innerHTML=''; noticeRun=null; document.body.classList.remove('has-notice'); }
 function snapshot(){ return {s:Object.assign({},S),skip:Object.assign({},SKIP),sig:estimateString(),stored:readStored()}; }
 // After an action that overwrote dials: offer the way back, unless nothing actually changed.
 function offerUndo(id,before,focusBack){
@@ -2394,16 +2401,16 @@ function applyValue(k,n){
   else S[k]=clampKey(k,n);
 }
 
-function loadFromURL(){
-  var v=readSharedState();
-  if(!v) return;
+function loadFromURL(){   // true when the link held at least one number, i.e. it really is a shared estimate
+  var v=readSharedState(), read=0;
+  if(!v) return false;
   var parts=v.split('.');
   var vals=(parts[0]||'').split(',');
   LEGACY_STATE_KEYS.forEach(function(k,i){
     if(vals[i]===undefined || vals[i]==='') return;
     var n=Number(vals[i]);
     if(!isFinite(n)) return;                                  // junk like "abc" -> keep the default instead of $NaN
-    applyValue(k,n);
+    applyValue(k,n); read++;
   });
   if(parts[1]==='1') S.batteryOn=true;
   var skipBits=parts[2]||'';
@@ -2412,9 +2419,10 @@ function loadFromURL(){
     var named=namedKeys();
     parts[3].split(',').forEach(function(pair){
       var kv=pair.split(':'), n=Number(kv[1]);
-      if(named.indexOf(kv[0])>=0 && isFinite(n)) applyValue(kv[0],n);
+      if(named.indexOf(kv[0])>=0 && isFinite(n)){ applyValue(kv[0],n); read++; }
     });
   }
+  return read>0;
 }
 
 function buildShareURL(){
@@ -2551,9 +2559,10 @@ stampPrintDate();
 
 // ── Init ───────────────────────────────────────────────────────────────────
 (function(){ var saved=null; try{ saved=localStorage.getItem(THEME_STORAGE_KEY); }catch(err){} applyTheme(themeIndex(saved)>=0?saved:DEFAULT_THEME,false); })();
-var savedEstimate=readSaved(), savedAs='', fromLink=!!readSharedState();
-if(savedEstimate){ useSaved(savedEstimate); savedAs=estimateString(); if(fromLink) clearState(); }
-loadFromURL();
+var savedEstimate=readSaved(), savedAs='';
+if(savedEstimate){ useSaved(savedEstimate); savedAs=estimateString(); clearState(); }
+var fromLink=loadFromURL();
+if(savedEstimate && !fromLink) useSaved(savedEstimate);
 build();
 initPanels();
 initGauge();

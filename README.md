@@ -113,7 +113,7 @@ To change the defaults: the `byHours` prices on the three `ITEMS` entries, `DROP
 The estimate is saved in the browser (`localStorage`) as only what differs from the defaults, so a later price update still reaches everything the visitor never touched. It stays on their device.
 
 - On the next visit a bar at the bottom says the estimate was restored, with **Start fresh**.
-- A share link wins over the saved estimate on screen and does not replace it until something is changed. **Show mine** goes back.
+- A share link wins over the saved estimate on screen and does not replace it until something is changed. **Show mine** goes back. A link with no readable settings is ignored.
 - **Reset to defaults**, **Reset worksheet**, **Apply to dials** and a price switch that overwrote your own prices each offer **Undo**.
 - If the browser blocks storage (some private modes and embedded frames), nothing is remembered and everything else works.
 
@@ -227,6 +227,7 @@ What it does:
 
 - By ride hours, the price sliders print as a small table
 - The Ride Worksheet prints its values without slider tracks, which keeps the document to two pages
+- When riding goes beyond the dial limits, the warning prints with each shortfall, in small type
 - Two pages, Letter or A4 (the 5-year chart prints on page 1; Ancillary tucks under Suspension to make room; the chart's controls, advanced inputs and table are screen-only, as are Ride your season, the calendar and the share sheet) (no fixed paper size is forced; margins only)
 - Prints correctly whether or not "Background graphics" is ticked (`print-color-adjust: exact`)
 - Print-only colors (`--p-*` tokens): all text at 4.8:1 or better against white, hairlines darkened so they survive a laser printer
